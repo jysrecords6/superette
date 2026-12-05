@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "superette-dev",
+      "runtimeExecutable": "/Users/macbookm2pro/.local/node/bin/node",
+      "runtimeArgs": ["/Users/macbookm2pro/Documents/superette/node_modules/vite/bin/vite.js", "/Users/macbookm2pro/Documents/superette", "--port", "5180", "--strictPort"],
+      "port": 5180
+    }
+  ]
+}
