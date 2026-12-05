@@ -83,7 +83,10 @@ export function PosScreen() {
   }, []);
 
   const session = findOpenSession(db.cashSessions);
-  if (!session) return <OpenSessionPanel />;
+  if (!session) {
+    scanActive.current = false;
+    return <OpenSessionPanel />;
+  }
 
   const symbol = db.settings.currencySymbol;
   const add = (p: Product) => setCart((c) => addProduct(c, p));
@@ -110,7 +113,7 @@ export function PosScreen() {
   };
 
   scanHandler.current = handleCode;
-  scanActive.current = dialog === null && qtyIndex === null;
+  scanActive.current = dialog === null && qtyIndex === null && done === null;
 
   const onSearchKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== 'Enter') return;
