@@ -1,6 +1,7 @@
 import { cartTotal } from './cart';
 import { changeOf, isCovered, type PaymentDraft } from './payment';
 import type { Cart, Id, Payment, Sale, SaleLine, StockMovement } from './types';
+import { stockUnitsOf } from './units';
 
 export interface SaleInput {
   cart: Cart;
@@ -44,6 +45,7 @@ export function buildSale(i: SaleInput): SaleRecords {
     qty: l.qty,
     unitPrice: l.unitPrice,
     unitCost: l.unitCost,
+    stockUnits: stockUnitsOf(l),
   }));
   const payments: Payment[] = i.payments.map((p) => ({
     id: i.newId(),
@@ -59,7 +61,7 @@ export function buildSale(i: SaleInput): SaleRecords {
     .map((l) => ({
       id: i.newId(),
       productId: l.productId as Id,
-      qty: -l.qty,
+      qty: -(l.qty * stockUnitsOf(l)),
       type: 'sale',
       refId: sale.id,
       reason: null,
@@ -88,7 +90,7 @@ export function buildVoid(i: VoidInput): { sale: Sale; movements: StockMovement[
     .map((l) => ({
       id: i.newId(),
       productId: l.productId as Id,
-      qty: l.qty,
+      qty: l.qty * stockUnitsOf(l),
       type: 'void',
       refId: i.sale.id,
       reason,

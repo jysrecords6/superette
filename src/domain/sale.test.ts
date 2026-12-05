@@ -1,4 +1,4 @@
-import { addCustomLine, addProduct, emptyCart } from './cart';
+import { addCustomLine, addPack, addProduct, addWeight, emptyCart } from './cart';
 import { cashPayment, mobilePayment } from './payment';
 import { buildSale, buildVoid } from './sale';
 
@@ -42,6 +42,34 @@ test('annulation : statut, motif et remise en stock', () => {
   const v = buildVoid({ sale: r.sale, lines: r.lines, reason: ' Erreur de caisse ', employeeId: 'm1', now: 'T2', newId });
   expect(v.sale).toMatchObject({ status: 'voided', voidReason: 'Erreur de caisse', voidedById: 'm1', voidedAt: 'T2' });
   expect(v.movements).toEqual([expect.objectContaining({ productId: 'coca', qty: 2, type: 'void', refId: r.sale.id })]);
+});
+
+test('mouvements en unités de stock : paquet et pesée, annulation symétrique', () => {
+  const pack = { id: 'p6', label: 'Pack de 6', size: 6, price: 2200, barcode: null };
+  const oignons = { id: 'oig', name: 'Oignons', salePrice: 600, costPrice: 450, unit: 'kg' as const };
+  const riz = { id: 'riz', name: 'Riz', salePrice: 900, costPrice: 700 };
+  let cart = addPack(addPack(emptyCart, coca, pack), coca, pack);
+  cart = addWeight(cart, oignons, 750);
+  // ancienne ligne sans stockUnits : compte pour une unité
+  cart = { lines: [...cart.lines, { productId: riz.id, label: 'Riz', unitPrice: 900, unitCost: 700, qty: 1 }] };
+  const r = buildSale({
+    cart,
+    payments: [cashPayment(5750, 5750)!],
+    employeeId: 'e1', sessionId: 's1', ticketNumber: 'C1-000002',
+    now: 'n', newId,
+  });
+  expect(r.lines.map((l) => l.stockUnits)).toEqual([6, 750, 1]);
+  expect(r.movements.map((m) => [m.productId, m.qty])).toEqual([
+    ['coca', -12],
+    ['oig', -750],
+    ['riz', -1],
+  ]);
+  const v = buildVoid({ sale: r.sale, lines: r.lines, reason: 'Erreur', employeeId: 'e1', now: 'n2', newId });
+  expect(v.movements.map((m) => [m.productId, m.qty])).toEqual([
+    ['coca', 12],
+    ['oig', 750],
+    ['riz', 1],
+  ]);
 });
 
 test('annulation refusée deux fois ou sans motif', () => {

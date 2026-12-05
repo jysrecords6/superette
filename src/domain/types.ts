@@ -39,6 +39,16 @@ export interface Category {
   position: number;
 }
 
+export type ProductUnit = 'piece' | 'kg';
+
+export interface Pack {
+  id: Id;
+  label: string;
+  size: number;
+  price: number;
+  barcode: string | null;
+}
+
 export interface Product {
   id: Id;
   name: string;
@@ -50,6 +60,14 @@ export interface Product {
   photo: string | null;
   active: boolean;
   barcodes: string[];
+  /** Nom commun des formats d'un même produit (ex. « Eau AWA ») ; absent/null = pas de variantes. */
+  groupName?: string | null;
+  /** Libellé du format (ex. « 1,5 L »). */
+  variantLabel?: string | null;
+  /** 'kg' = vendu au poids : prix par kg, stock en grammes. Défaut 'piece'. */
+  unit?: ProductUnit;
+  /** Ventes en paquet ; le stock reste en unités. */
+  packs?: Pack[];
   createdAt: string;
   updatedAt: string;
 }
@@ -96,6 +114,8 @@ export interface SaleLine {
   qty: number;
   unitPrice: number;
   unitCost: number;
+  /** Unités de stock retirées par quantité (1, taille du paquet, ou grammes). Défaut 1. */
+  stockUnits?: number;
 }
 
 export interface Payment {
@@ -144,6 +164,10 @@ export interface CartLine {
   unitPrice: number;
   unitCost: number;
   qty: number;
+  /** Unités de stock retirées par quantité (1, taille du paquet, ou grammes). Défaut 1. */
+  stockUnits?: number;
+  /** Ligne pesée (quantité non modifiable, on ressaisit le poids). */
+  weighed?: boolean;
 }
 
 export interface Cart {
