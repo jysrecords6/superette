@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useDb } from '../data/StoreContext';
 import './devices.css';
 import { ReceiptPreviewDialog } from './ReceiptPreviewDialog';
@@ -7,16 +7,32 @@ import type { Devices } from './types';
 
 const DevicesContext = createContext<Devices | null>(null);
 
+type ScanResolver = (code: string | null) => void;
+
 export function DevicesProvider({ children }: { children: ReactNode }) {
   const db = useDb();
-  const [pendingScan, setPendingScan] = useState<((code: string | null) => void) | null>(null);
+  const pendingRef = useRef<ScanResolver | null>(null);
+  const [scanOpen, setScanOpen] = useState(false);
   const [preview, setPreview] = useState<string[] | null>(null);
   const printerName = db.settings.printerName;
+
+  useEffect(
+    () => () => {
+      pendingRef.current?.(null);
+      pendingRef.current = null;
+    },
+    [],
+  );
 
   const devices = useMemo<Devices>(
     () => ({
       scanner: {
-        scan: () => new Promise<string | null>((resolve) => setPendingScan(() => resolve)),
+        scan: () =>
+          new Promise<string | null>((resolve) => {
+            pendingRef.current?.(null);
+            pendingRef.current = resolve;
+            setScanOpen(true);
+          }),
       },
       printer: {
         name: printerName,
@@ -33,12 +49,14 @@ export function DevicesProvider({ children }: { children: ReactNode }) {
   return (
     <DevicesContext.Provider value={devices}>
       {children}
-      {pendingScan && (
+      {scanOpen && (
         <ScanSimulatorDialog
           products={db.products}
           onPick={(code) => {
-            pendingScan(code);
-            setPendingScan(null);
+            const resolve = pendingRef.current;
+            pendingRef.current = null;
+            setScanOpen(false);
+            resolve?.(code);
           }}
         />
       )}

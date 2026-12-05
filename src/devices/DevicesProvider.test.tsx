@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { createStore } from '../data/store';
@@ -16,6 +16,20 @@ function Probe() {
         print
       </button>
       <output aria-label="résultat">{result}</output>
+    </>
+  );
+}
+
+function TwoScans() {
+  const { scanner } = useDevices();
+  const [first, setFirst] = useState('');
+  const [second, setSecond] = useState('');
+  return (
+    <>
+      <button onClick={() => void scanner.scan().then((r) => setFirst(String(r)))}>scan-a</button>
+      <button onClick={() => void scanner.scan().then((r) => setSecond(String(r)))}>scan-b</button>
+      <output aria-label="premier">{first}</output>
+      <output aria-label="second">{second}</output>
     </>
   );
 }
@@ -46,6 +60,24 @@ test('fermer le scanner renvoie null', async () => {
   await user.click(screen.getByRole('button', { name: 'scan' }));
   await user.click(screen.getByRole('button', { name: 'Fermer' }));
   expect(screen.getByLabelText('résultat')).toHaveTextContent('null');
+});
+
+test('un second scan annule le premier (renvoie null) et le second reçoit le code choisi', async () => {
+  const db = makeTestDb();
+  render(
+    <StoreProvider store={createStore(db)}>
+      <DevicesProvider>
+        <TwoScans />
+      </DevicesProvider>
+    </StoreProvider>,
+  );
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: 'scan-a' }));
+  await user.click(screen.getByRole('button', { name: 'scan-b' }));
+  await waitFor(() => expect(screen.getByLabelText('premier')).toHaveTextContent('null'));
+  await user.click(screen.getByRole('button', { name: /Coca-Cola 33 cl/ }));
+  await waitFor(() => expect(screen.getByLabelText('second')).toHaveTextContent('111'));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
 test('impression sans imprimante : erreur', async () => {
