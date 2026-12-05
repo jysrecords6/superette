@@ -30,7 +30,7 @@ export function CartPanel({ cart, symbol, onLineClick, onClear, onCheckout }: Pr
       <div className="cart-lines">
         {cart.lines.length === 0 && <p className="empty">Scannez ou touchez un produit</p>}
         {cart.lines.map((l, i) => (
-          <button key={`${l.productId ?? l.label}-${i}`} type="button" className="cart-line" onClick={() => onLineClick(i)}>
+          <button key={`${l.productId ?? l.label}-${i}`} type="button" className="cart-line" onMouseDown={(e) => e.preventDefault()} onClick={() => onLineClick(i)}>
             <span className="qty-badge">{l.qty}×</span>
             <span className="list-row-main">
               <span className="list-row-title">{l.label}</span>

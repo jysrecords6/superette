@@ -1,5 +1,5 @@
 import { Clock, PauseCircle, PenLine, ScanLine, Search } from 'lucide-react';
-import { useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../app/AuthContext';
 import { usePosCart } from '../../app/PosCartContext';
@@ -28,6 +28,8 @@ import './pos.css';
 import { ProductGrid } from './ProductGrid';
 import { QtyDialog } from './QtyDialog';
 
+const SCAN_GAP_MS = 50;
+
 type Dialog = null | 'custom' | 'held' | 'cart' | 'pay';
 
 export function PosScreen() {
@@ -46,6 +48,39 @@ export function PosScreen() {
 
   const { printSale } = usePrinting();
   const [done, setDone] = useState<SaleRecords | null>(null);
+
+  // Douchette « clavier » : rafale rapide de chiffres + Entrée hors champ de saisie → code-barres.
+  const scanHandler = useRef<((code: string) => void) | null>(null);
+  const scanActive = useRef(false);
+  useEffect(() => {
+    let buffer = '';
+    let last = 0;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (!scanActive.current) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) {
+        buffer = '';
+        return;
+      }
+      const now = e.timeStamp || Date.now();
+      const fast = now - last < SCAN_GAP_MS;
+      last = now;
+      if (/^\d$/.test(e.key)) {
+        buffer = fast ? buffer + e.key : e.key;
+      } else if (e.key === 'Enter') {
+        const code = buffer;
+        buffer = '';
+        if (fast && code.length >= 4) {
+          e.preventDefault();
+          scanHandler.current?.(code);
+        }
+      } else {
+        buffer = '';
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
 
   const session = findOpenSession(db.cashSessions);
   if (!session) return <OpenSessionPanel />;
@@ -74,14 +109,25 @@ export function PosScreen() {
     if (code) handleCode(code);
   };
 
+  scanHandler.current = handleCode;
+  scanActive.current = dialog === null && qtyIndex === null;
+
   const onSearchKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== 'Enter') return;
-    const product = findByBarcode(db.products, query);
+    e.preventDefault();
+    const code = query.trim();
+    const product = findByBarcode(db.products, code);
     if (product) {
       add(product);
       setQuery('');
+    } else if (/^\d{4,}$/.test(code)) {
+      handleCode(code);
+      setQuery('');
     }
   };
+
+  // Un toucher ne doit pas laisser le focus sur le bouton : la douchette enverrait « Entrée » dessus.
+  const keepFocus = (e: MouseEvent) => e.preventDefault();
 
   const clearCart = () => {
     const previous = cart;
@@ -121,16 +167,16 @@ export function PosScreen() {
 
   const actionTiles = query.trim() ? null : (
     <>
-      <button type="button" className="tile tile-action" onClick={() => setDialog('custom')}>
+      <button type="button" className="tile tile-action" onMouseDown={keepFocus} onClick={() => setDialog('custom')}>
         <PenLine size={22} aria-hidden="true" />
         <span className="tile-name">Vente libre</span>
       </button>
-      <button type="button" className="tile tile-action" disabled={cart.lines.length === 0} onClick={hold}>
+      <button type="button" className="tile tile-action" onMouseDown={keepFocus} disabled={cart.lines.length === 0} onClick={hold}>
         <PauseCircle size={22} aria-hidden="true" />
         <span className="tile-name">Mettre en attente</span>
       </button>
       {db.heldCarts.length > 0 && (
-        <button type="button" className="tile tile-action" onClick={() => setDialog('held')}>
+        <button type="button" className="tile tile-action" onMouseDown={keepFocus} onClick={() => setDialog('held')}>
           <Clock size={22} aria-hidden="true" />
           <span className="tile-name">Paniers en attente ({db.heldCarts.length})</span>
         </button>

@@ -87,3 +87,30 @@ test('boîte de quantité : la première touche remplace la valeur, les suivante
   await user.click(within(dialog).getByRole('button', { name: '2' }));
   expect(within(dialog).getByLabelText('Quantité')).toHaveTextContent(/^32$/);
 });
+
+test('code inconnu + Entrée dans la recherche : signalé et champ vidé', async () => {
+  const { user } = await renderApp({ db: dbWithOpenSession(), as: 'cashier', path: '/caisse' });
+  const search = screen.getByRole('searchbox', { name: 'Rechercher un produit' });
+  await user.type(search, '9999999999999{Enter}');
+  expect(await screen.findByText('Produit inconnu (9999999999999)')).toBeInTheDocument();
+  expect(search).toHaveValue('');
+});
+
+test('douchette après un toucher sur une tuile : pas de ligne en trop, code inconnu signalé', async () => {
+  const { user } = await renderApp({ db: dbWithOpenSession(), as: 'cashier', path: '/caisse' });
+  const tile = within(products()).getByRole('button', { name: /Coca-Cola 33 cl/ });
+  await user.click(tile);
+  expect(tile).not.toHaveFocus();
+  await user.keyboard('9999999999999{Enter}');
+  expect(await screen.findByText('Produit inconnu (9999999999999)')).toBeInTheDocument();
+  expect(within(cart()).getByText('1×')).toBeInTheDocument();
+  expect(within(cart()).getAllByRole('button', { name: /×|l’unité/ })).toHaveLength(1);
+});
+
+test('douchette hors champ : code connu ajouté au panier', async () => {
+  const db = dbWithOpenSession();
+  db.products = db.products.map((p) => (p.id === 'riz' ? { ...p, barcodes: ['6001234567'] } : p));
+  const { user } = await renderApp({ db, as: 'cashier', path: '/caisse' });
+  await user.keyboard('6001234567{Enter}');
+  expect(within(cart()).getByRole('button', { name: /Riz parfumé 1 kg/ })).toBeInTheDocument();
+});

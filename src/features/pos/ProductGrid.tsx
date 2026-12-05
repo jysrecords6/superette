@@ -25,6 +25,7 @@ export function ProductGrid({ products, categories, levels, symbol, onPick, acti
             type="button"
             className="tile"
             style={p.photo ? { backgroundImage: `url(${p.photo})` } : { background: colorOf(p.categoryId) }}
+            onMouseDown={(e) => e.preventDefault()}
             onClick={() => onPick(p)}
           >
             {needsRestock(p, level) && <span className="tile-badge">Stock {level}</span>}
