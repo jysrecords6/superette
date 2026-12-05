@@ -1,0 +1,130 @@
+import { addProduct, emptyCart } from '../domain/cart';
+import { cashPayment, mobilePayment } from '../domain/payment';
+import { emptyProductDraft } from '../domain/product';
+import { hashPin } from '../domain/pin';
+import { needsRestock, stockLevels, stockOf } from '../domain/stock';
+import type { Db } from '../domain/types';
+import {
+  adjustStock, applyInventory, closeCashSession, holdCart, openCashSession, recordPurchase,
+  recordSale, resumeHeldCart, saveEmployee, saveInventoryDraft, saveProduct, voidSale,
+} from './actions';
+import { createStore, type Store } from './store';
+import { makeTestDb } from './testDb';
+
+const level = (db: Db, id: string) => stockOf(stockLevels(db.movements), id);
+const product = (store: Store, id: string) => store.get().products.find((p) => p.id === id)!;
+
+function sell(store: Store, productId: string, qty = 1) {
+  let cart = emptyCart;
+  for (let i = 0; i < qty; i++) cart = addProduct(cart, product(store, productId));
+  const total = cart.lines[0].unitPrice * qty;
+  return recordSale(store, { cart, payments: [cashPayment(total, total)!], employeeId: 'emp-caissier' });
+}
+
+let store: Store;
+beforeEach(() => {
+  store = createStore(makeTestDb());
+});
+
+test('impossible d’encaisser caisse fermée', () => {
+  expect(() => sell(store, 'coca')).toThrow('Caisse fermée');
+});
+
+test('une vente numérote le ticket et décrémente le stock', () => {
+  openCashSession(store, { employeeId: 'emp-caissier', openingFloat: 10000 });
+  const r = sell(store, 'coca', 2);
+  expect(r.sale.ticketNumber).toBe('C1-000001');
+  expect(store.get().settings.nextTicketNumber).toBe(2);
+  expect(level(store.get(), 'coca')).toBe(8);
+  expect(store.get().sales).toHaveLength(1);
+  expect(store.get().payments).toHaveLength(1);
+});
+
+test('deux ventes du même produit : stock correct', () => {
+  openCashSession(store, { employeeId: 'emp-caissier', openingFloat: 0 });
+  sell(store, 'coca');
+  sell(store, 'coca');
+  expect(level(store.get(), 'coca')).toBe(8);
+  expect(store.get().sales.map((s) => s.ticketNumber)).toEqual(['C1-000001', 'C1-000002']);
+});
+
+test('vente d’un produit à stock 0 : autorisée, stock négatif, à commander', () => {
+  openCashSession(store, { employeeId: 'emp-caissier', openingFloat: 0 });
+  sell(store, 'riz');
+  expect(level(store.get(), 'riz')).toBe(-1);
+  expect(needsRestock(product(store, 'riz'), -1)).toBe(true);
+});
+
+test('annulation : statut et remise en stock', () => {
+  openCashSession(store, { employeeId: 'emp-caissier', openingFloat: 0 });
+  const r = sell(store, 'coca', 3);
+  voidSale(store, { saleId: r.sale.id, reason: 'Erreur', employeeId: 'emp-gerante' });
+  expect(store.get().sales[0]).toMatchObject({ status: 'voided', voidReason: 'Erreur', voidedById: 'emp-gerante' });
+  expect(level(store.get(), 'coca')).toBe(10);
+});
+
+test('clôture : espèces attendues = fond + ventes espèces', () => {
+  openCashSession(store, { employeeId: 'emp-caissier', openingFloat: 10000 });
+  sell(store, 'coca', 2);
+  const cart = addProduct(emptyCart, product(store, 'riz'));
+  recordSale(store, { cart, payments: [mobilePayment('wave', 900, 900, '')!], employeeId: 'emp-caissier' });
+  const closed = closeCashSession(store, { employeeId: 'emp-caissier', countedCash: 10500 });
+  expect(closed).toMatchObject({ expectedCash: 10800, countedCash: 10500 });
+  expect(() => closeCashSession(store, { employeeId: 'emp-caissier', countedCash: 0 })).toThrow('Aucune caisse ouverte');
+  expect(() => openCashSession(store, { employeeId: 'emp-caissier', openingFloat: 0 })).not.toThrow();
+  expect(() => openCashSession(store, { employeeId: 'emp-caissier', openingFloat: 0 })).toThrow('Caisse déjà ouverte');
+});
+
+test('fiche produit : erreurs puis création avec codes nettoyés', () => {
+  const bad = saveProduct(store, { ...emptyProductDraft('cat-boissons'), name: 'Fanta', salePrice: 400, barcodes: ['111'] }, null);
+  expect(bad).toEqual({ ok: false, errors: { barcodes: 'Code 111 déjà utilisé par Coca-Cola 33 cl' } });
+  const ok = saveProduct(store, { ...emptyProductDraft('cat-boissons'), name: ' Fanta ', salePrice: 400, barcodes: [' 333 ', '333'] }, null);
+  expect(ok.ok).toBe(true);
+  expect(store.get().products.find((p) => p.name === 'Fanta')?.barcodes).toEqual(['333']);
+});
+
+test('livraison : stock et prix d’achat mis à jour', () => {
+  recordPurchase(store, { supplierId: 'sup-1', date: '2026-12-05', lines: [{ productId: 'riz', qty: 20, unitCost: 750 }], employeeId: 'emp-gerante' });
+  expect(level(store.get(), 'riz')).toBe(20);
+  expect(product(store, 'riz').costPrice).toBe(750);
+  expect(store.get().purchases[0].total).toBe(15000);
+});
+
+test('ajustement et inventaire', () => {
+  adjustStock(store, { productId: 'coca', qty: -2, reason: 'Casse', employeeId: 'emp-gerante' });
+  expect(level(store.get(), 'coca')).toBe(8);
+  saveInventoryDraft(store, { coca: 6, riz: 0 });
+  expect(store.get().inventoryDraft).toEqual({ coca: 6, riz: 0 });
+  expect(applyInventory(store, { employeeId: 'emp-gerante' })).toBe(1);
+  expect(level(store.get(), 'coca')).toBe(6);
+  expect(store.get().inventoryDraft).toBeNull();
+});
+
+test('paniers en attente', () => {
+  const cart = addProduct(emptyCart, product(store, 'coca'));
+  expect(() => holdCart(store, emptyCart, '')).toThrow('Panier vide');
+  const held = holdCart(store, cart, '');
+  expect(held.label).toBe('Panier 1');
+  expect(resumeHeldCart(store, held.id)).toEqual(cart);
+  expect(store.get().heldCarts).toHaveLength(0);
+});
+
+test('employés : PIN obligatoire et au moins une gérante active', async () => {
+  await expect(saveEmployee(store, { name: 'Awa', role: 'cashier', pin: '', active: true }, null)).rejects.toThrow('Le PIN doit contenir 4 chiffres');
+  const awa = await saveEmployee(store, { name: 'Awa', role: 'cashier', pin: '5678', active: true }, null);
+  expect(awa.pinHash).toHaveLength(64);
+  await expect(saveEmployee(store, { name: 'Aïcha', role: 'manager', pin: '', active: false }, 'emp-gerante')).rejects.toThrow('Il faut au moins une gérante active');
+});
+
+test('les PIN de la base de test correspondent à SHA-256 de « id:pin »', async () => {
+  expect(makeTestDb().employees.find((e) => e.id === 'emp-gerante')?.pinHash).toBe(await hashPin('emp-gerante', '1234'));
+  expect(makeTestDb().employees.find((e) => e.id === 'emp-caissier')?.pinHash).toBe(await hashPin('emp-caissier', '0000'));
+});
+
+test('annulation d’une vente : seules ses lignes sont remises en stock', () => {
+  openCashSession(store, { employeeId: 'emp-caissier', openingFloat: 0 });
+  const first = sell(store, 'coca', 2);
+  sell(store, 'coca', 3);
+  voidSale(store, { saleId: first.sale.id, reason: 'Erreur', employeeId: 'emp-gerante' });
+  expect(level(store.get(), 'coca')).toBe(7);
+});

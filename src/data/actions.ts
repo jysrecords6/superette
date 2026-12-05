@@ -1,0 +1,244 @@
+import { buildCloseSession, buildOpenSession, expectedCash, findOpenSession } from '../domain/cashSession';
+import { buildInventoryMovements } from '../domain/inventory';
+import type { PaymentDraft } from '../domain/payment';
+import { hashPin, isValidPin } from '../domain/pin';
+import { cleanBarcodes, validateProduct, type ProductDraft, type ProductErrors } from '../domain/product';
+import { buildPurchase, type PurchaseLineDraft } from '../domain/purchase';
+import { buildSale, buildVoid, type SaleRecords } from '../domain/sale';
+import { buildAdjustment, stockLevels } from '../domain/stock';
+import { formatTicketNumber } from '../domain/ticket';
+import type {
+  Cart, CashSession, Category, Db, Employee, HeldCart, Id, Product, Role, Settings, Supplier,
+} from '../domain/types';
+import { newId } from './id';
+import type { Store } from './store';
+
+const nowIso = () => new Date().toISOString();
+
+export function recordSale(
+  store: Store,
+  i: { cart: Cart; payments: PaymentDraft[]; employeeId: Id; now?: string },
+): SaleRecords {
+  const db = store.get();
+  const session = findOpenSession(db.cashSessions);
+  if (!session) throw new Error('Caisse fermée');
+  const records = buildSale({
+    cart: i.cart,
+    payments: i.payments,
+    employeeId: i.employeeId,
+    sessionId: session.id,
+    ticketNumber: formatTicketNumber(db.settings.ticketPrefix, db.settings.nextTicketNumber),
+    now: i.now ?? nowIso(),
+    newId,
+  });
+  store.update((d) => ({
+    ...d,
+    settings: { ...d.settings, nextTicketNumber: d.settings.nextTicketNumber + 1 },
+    sales: [...d.sales, records.sale],
+    saleLines: [...d.saleLines, ...records.lines],
+    payments: [...d.payments, ...records.payments],
+    movements: [...d.movements, ...records.movements],
+  }));
+  return records;
+}
+
+export function voidSale(store: Store, i: { saleId: Id; reason: string; employeeId: Id; now?: string }): void {
+  const db = store.get();
+  const sale = db.sales.find((s) => s.id === i.saleId);
+  if (!sale) throw new Error('Vente introuvable');
+  const r = buildVoid({
+    sale,
+    lines: db.saleLines.filter((l) => l.saleId === sale.id),
+    reason: i.reason,
+    employeeId: i.employeeId,
+    now: i.now ?? nowIso(),
+    newId,
+  });
+  store.update((d) => ({
+    ...d,
+    sales: d.sales.map((s) => (s.id === sale.id ? r.sale : s)),
+    movements: [...d.movements, ...r.movements],
+  }));
+}
+
+export function openCashSession(store: Store, i: { employeeId: Id; openingFloat: number; now?: string }): CashSession {
+  if (findOpenSession(store.get().cashSessions)) throw new Error('Caisse déjà ouverte');
+  const session = buildOpenSession({ employeeId: i.employeeId, openingFloat: i.openingFloat, now: i.now ?? nowIso(), newId });
+  store.update((d) => ({ ...d, cashSessions: [...d.cashSessions, session] }));
+  return session;
+}
+
+export function closeCashSession(store: Store, i: { employeeId: Id; countedCash: number; now?: string }): CashSession {
+  const db = store.get();
+  const open = findOpenSession(db.cashSessions);
+  if (!open) throw new Error('Aucune caisse ouverte');
+  const closed = buildCloseSession(open, {
+    employeeId: i.employeeId,
+    countedCash: i.countedCash,
+    expected: expectedCash(open, db.sales, db.payments),
+    now: i.now ?? nowIso(),
+  });
+  store.update((d) => ({ ...d, cashSessions: d.cashSessions.map((s) => (s.id === closed.id ? closed : s)) }));
+  return closed;
+}
+
+export type SaveProductResult = { ok: true; product: Product } | { ok: false; errors: ProductErrors };
+
+export function saveProduct(store: Store, draft: ProductDraft, id: Id | null, now = nowIso()): SaveProductResult {
+  const db = store.get();
+  const d: ProductDraft = { ...draft, name: draft.name.trim(), barcodes: cleanBarcodes(draft.barcodes) };
+  const errors = validateProduct(d, db.products, id);
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  const existing = id ? db.products.find((p) => p.id === id) : undefined;
+  const product: Product = { ...d, id: existing?.id ?? newId(), createdAt: existing?.createdAt ?? now, updatedAt: now };
+  store.update((x) => ({
+    ...x,
+    products: existing ? x.products.map((p) => (p.id === product.id ? product : p)) : [...x.products, product],
+  }));
+  return { ok: true, product };
+}
+
+export function saveCategory(store: Store, i: { name: string; color: string }, id: Id | null): Category {
+  const name = i.name.trim();
+  if (!name) throw new Error('Nom obligatoire');
+  const db = store.get();
+  const existing = id ? db.categories.find((c) => c.id === id) : undefined;
+  const category: Category = {
+    id: existing?.id ?? newId(),
+    name,
+    color: i.color,
+    position: existing?.position ?? db.categories.length,
+  };
+  store.update((d) => ({
+    ...d,
+    categories: existing ? d.categories.map((c) => (c.id === category.id ? category : c)) : [...d.categories, category],
+  }));
+  return category;
+}
+
+export function adjustStock(
+  store: Store,
+  i: { productId: Id; qty: number; reason: string; employeeId: Id; now?: string },
+): void {
+  const movement = buildAdjustment({ ...i, now: i.now ?? nowIso(), newId });
+  store.update((d) => ({ ...d, movements: [...d.movements, movement] }));
+}
+
+export function saveInventoryDraft(store: Store, counts: Record<Id, number> | null): void {
+  store.update((d) => ({ ...d, inventoryDraft: counts }));
+}
+
+export function applyInventory(store: Store, i: { employeeId: Id; now?: string }): number {
+  const db = store.get();
+  const movements = buildInventoryMovements(
+    db.inventoryDraft ?? {},
+    stockLevels(db.movements),
+    i.employeeId,
+    i.now ?? nowIso(),
+    newId,
+  );
+  store.update((d) => ({ ...d, movements: [...d.movements, ...movements], inventoryDraft: null }));
+  return movements.length;
+}
+
+export function recordPurchase(
+  store: Store,
+  i: { supplierId: Id; date: string; lines: PurchaseLineDraft[]; employeeId: Id; now?: string },
+) {
+  const now = i.now ?? nowIso();
+  const r = buildPurchase({ supplierId: i.supplierId, date: i.date, lines: i.lines, employeeId: i.employeeId, now, newId });
+  const lastCost = new Map(r.lines.map((l) => [l.productId, l.unitCost]));
+  store.update((d) => ({
+    ...d,
+    purchases: [...d.purchases, r.purchase],
+    purchaseLines: [...d.purchaseLines, ...r.lines],
+    movements: [...d.movements, ...r.movements],
+    products: d.products.map((p) => {
+      const cost = lastCost.get(p.id);
+      return cost === undefined ? p : { ...p, costPrice: cost, updatedAt: now };
+    }),
+  }));
+  return r;
+}
+
+export function saveSupplier(
+  store: Store,
+  i: { name: string; phone: string; note: string },
+  id: Id | null,
+  now = nowIso(),
+): Supplier {
+  const name = i.name.trim();
+  if (!name) throw new Error('Nom obligatoire');
+  const existing = id ? store.get().suppliers.find((s) => s.id === id) : undefined;
+  const supplier: Supplier = {
+    id: existing?.id ?? newId(),
+    name,
+    phone: i.phone.trim(),
+    note: i.note.trim(),
+    createdAt: existing?.createdAt ?? now,
+  };
+  store.update((d) => ({
+    ...d,
+    suppliers: existing ? d.suppliers.map((s) => (s.id === supplier.id ? supplier : s)) : [...d.suppliers, supplier],
+  }));
+  return supplier;
+}
+
+export function holdCart(store: Store, cart: Cart, label: string, now = nowIso()): HeldCart {
+  if (cart.lines.length === 0) throw new Error('Panier vide');
+  const held: HeldCart = {
+    id: newId(),
+    label: label.trim() || `Panier ${store.get().heldCarts.length + 1}`,
+    createdAt: now,
+    cart,
+  };
+  store.update((d) => ({ ...d, heldCarts: [...d.heldCarts, held] }));
+  return held;
+}
+
+export function resumeHeldCart(store: Store, id: Id): Cart {
+  const held = store.get().heldCarts.find((h) => h.id === id);
+  if (!held) throw new Error('Panier introuvable');
+  store.update((d) => ({ ...d, heldCarts: d.heldCarts.filter((h) => h.id !== id) }));
+  return held.cart;
+}
+
+export function deleteHeldCart(store: Store, id: Id): void {
+  store.update((d) => ({ ...d, heldCarts: d.heldCarts.filter((h) => h.id !== id) }));
+}
+
+export function updateSettings(store: Store, patch: Partial<Settings>): void {
+  store.update((d) => ({ ...d, settings: { ...d.settings, ...patch } }));
+}
+
+export async function saveEmployee(
+  store: Store,
+  i: { name: string; role: Role; pin: string; active: boolean },
+  id: Id | null,
+  now = nowIso(),
+): Promise<Employee> {
+  const name = i.name.trim();
+  if (!name) throw new Error('Nom obligatoire');
+  const db = store.get();
+  const existing = id ? db.employees.find((e) => e.id === id) : undefined;
+  if ((!existing && i.pin === '') || (i.pin !== '' && !isValidPin(i.pin))) {
+    throw new Error('Le PIN doit contenir 4 chiffres');
+  }
+  const employeeId = existing?.id ?? newId();
+  const employee: Employee = {
+    id: employeeId,
+    name,
+    role: i.role,
+    pinHash: i.pin !== '' ? await hashPin(employeeId, i.pin) : (existing as Employee).pinHash,
+    active: i.active,
+    createdAt: existing?.createdAt ?? now,
+  };
+  const after = existing ? db.employees.map((e) => (e.id === employeeId ? employee : e)) : [...db.employees, employee];
+  if (!after.some((e) => e.active && e.role === 'manager')) throw new Error('Il faut au moins une gérante active');
+  store.update((d) => ({ ...d, employees: after }));
+  return employee;
+}
+
+export function replaceDb(store: Store, db: Db): void {
+  store.update(() => db);
+}
