@@ -13,6 +13,7 @@ import { InventoryScreen } from '../features/stock/InventoryScreen';
 import { PurchasesScreen } from '../features/purchases/PurchasesScreen';
 import { PurchaseFormScreen } from '../features/purchases/PurchaseFormScreen';
 import { ReportsScreen } from '../features/reports/ReportsScreen';
+import { SettingsScreen } from '../features/settings/SettingsScreen';
 
 export function AppRoutes() {
   return (
@@ -32,6 +33,7 @@ export function AppRoutes() {
         <Route path="achats" element={<RequirePermission action="purchases"><PurchasesScreen /></RequirePermission>} />
         <Route path="achats/nouvelle" element={<RequirePermission action="purchases"><PurchaseFormScreen /></RequirePermission>} />
         <Route path="rapports" element={<RequirePermission action="reports"><ReportsScreen /></RequirePermission>} />
+        <Route path="reglages" element={<RequirePermission action="settings"><SettingsScreen /></RequirePermission>} />
         {/* routes des écrans */}
         <Route path="*" element={<p className="empty">Page introuvable</p>} />
       </Route>
