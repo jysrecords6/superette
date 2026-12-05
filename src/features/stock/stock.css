@@ -1,0 +1,13 @@
+.check-toggle { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.inventory-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; }
+.inventory-list { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; }
+.inventory-pad {
+  align-self: start; position: sticky; top: 0; display: flex; flex-direction: column; gap: 12px; padding: 16px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+}
+.counter { display: flex; align-items: center; justify-content: space-between; }
+.list-row.selected { background: var(--accent-soft); }
+@media (max-width: 767px) {
+  .inventory-body { grid-template-columns: minmax(0, 1fr); }
+  .inventory-pad { order: -1; position: static; }
+}

@@ -8,6 +8,8 @@ import { SaleDetailScreen } from '../features/sales/SaleDetailScreen';
 import { CloseSessionScreen } from '../features/cash-session/CloseSessionScreen';
 import { ProductsScreen } from '../features/products/ProductsScreen';
 import { ProductFormScreen } from '../features/products/ProductFormScreen';
+import { StockScreen } from '../features/stock/StockScreen';
+import { InventoryScreen } from '../features/stock/InventoryScreen';
 
 export function AppRoutes() {
   return (
@@ -22,6 +24,8 @@ export function AppRoutes() {
         <Route path="produits" element={<RequirePermission action="products.edit"><ProductsScreen /></RequirePermission>} />
         <Route path="produits/nouveau" element={<RequirePermission action="products.edit"><ProductFormScreen /></RequirePermission>} />
         <Route path="produits/:id" element={<RequirePermission action="products.edit"><ProductFormScreen /></RequirePermission>} />
+        <Route path="stock" element={<RequirePermission action="stock.view"><StockScreen /></RequirePermission>} />
+        <Route path="stock/inventaire" element={<RequirePermission action="stock.adjust"><InventoryScreen /></RequirePermission>} />
         {/* routes des écrans */}
         <Route path="*" element={<p className="empty">Page introuvable</p>} />
       </Route>
