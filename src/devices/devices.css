@@ -1,0 +1,12 @@
+.receipt-preview {
+  margin: 0 auto;
+  width: calc(32ch + 32px);
+  padding: 16px;
+  background: #fff;
+  border: 1px dashed var(--border);
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: pre;
+  overflow-x: auto;
+}
