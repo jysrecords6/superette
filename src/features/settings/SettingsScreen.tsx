@@ -59,7 +59,11 @@ export function SettingsScreen() {
                 toast.show('Nom, symbole et préfixe sont obligatoires');
                 return;
               }
-              updateSettings(store, shop);
+              updateSettings(store, {
+                shopName: shop.shopName.trim(), address: shop.address.trim(), phone: shop.phone.trim(),
+                receiptFooter: shop.receiptFooter.trim(), currencySymbol: shop.currencySymbol.trim(),
+                deviceName: shop.deviceName.trim(), ticketPrefix: shop.ticketPrefix.trim(),
+              });
               toast.show('Réglages enregistrés');
             }}
           >
@@ -79,7 +83,13 @@ export function SettingsScreen() {
                 type="button"
                 className="icon-btn"
                 aria-label={`Retirer ${o.name}`}
-                onClick={() => updateSettings(store, { operators: s.operators.filter((x) => x.id !== o.id) })}
+                onClick={() => {
+                  if (db.payments.some((p) => p.method === o.id)) {
+                    toast.show('Opérateur utilisé dans des ventes : impossible de le retirer');
+                    return;
+                  }
+                  updateSettings(store, { operators: s.operators.filter((x) => x.id !== o.id) });
+                }}
               >
                 <Trash2 size={18} />
               </button>
