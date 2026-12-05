@@ -55,9 +55,9 @@ stockUnits: number;  // unités de stock retirées par quantité vendue
 - Ligne paquet : `unitPrice = pack.price`, `unitCost = product.costPrice × pack.size`, `stockUnits = pack.size`, libellé `"Coca-Cola 33 cl (Pack de 6)"`. Fusion dans le panier seulement avec une ligne du même produit **et** du même `stockUnits`.
 - Vente libre : `stockUnits = 1` (aucun mouvement, inchangé).
 
-### 3.3 Migration des données existantes
+### 3.3 Compatibilité des données existantes
 
-Au chargement (`loadPersisted`) : produits sans les nouveaux champs → `groupName: null, variantLabel: null, unit: 'piece', packs: []` ; lignes sans `stockUnits` → `1` (paniers en attente compris). Aucune donnée perdue, `version` reste 1.
+Les nouveaux champs sont **facultatifs** dans les types (`groupName?`, `variantLabel?`, `unit?`, `packs?`, `stockUnits?`) et lus via des fonctions d'accès qui appliquent les valeurs par défaut (`unit: 'piece'`, `packs: []`, `stockUnits: 1`, groupe absent). Les données déjà enregistrées (ventes, paniers en attente, produits) restent donc valides sans migration ; `version` reste 1.
 
 ## 4. Écrans
 
