@@ -7,13 +7,16 @@ import { deleteHeldCart, holdCart, recordSale, resumeHeldCart } from '../../data
 import { useDb, useStockLevels, useStore } from '../../data/StoreContext';
 import { useDevices } from '../../devices/DevicesProvider';
 import { usePrinting } from '../../devices/usePrinting';
-import { addCustomLine, addProduct, cartCount, cartTotal, emptyCart, removeLine, setQty } from '../../domain/cart';
+import { addCustomLine, addPack, addProduct, addWeight, cartCount, cartTotal, emptyCart, removeLine, replaceWeight, setQty } from '../../domain/cart';
 import { findOpenSession, openedBeforeToday } from '../../domain/cashSession';
 import { formatDate } from '../../ui/dates';
 import { formatMoney } from '../../domain/money';
 import type { PaymentDraft } from '../../domain/payment';
 import type { SaleRecords } from '../../domain/sale';
-import { findByBarcode, matchesProduct } from '../../domain/search';
+import { findCode, matchesProduct } from '../../domain/search';
+import { buildTiles } from '../../domain/tiles';
+import { formatStock, isWeighed, packsOf } from '../../domain/units';
+import { stockOf, needsRestock } from '../../domain/stock';
 import type { Product } from '../../domain/types';
 import { PaymentSheet } from '../payment/PaymentSheet';
 import { SaleDoneDialog } from '../payment/SaleDoneDialog';
@@ -22,16 +25,23 @@ import { Modal } from '../../ui/Modal';
 import { Tabs } from '../../ui/Tabs';
 import { useToast } from '../../ui/Toast';
 import { CartPanel } from './CartPanel';
+import { ChoiceDialog } from './ChoiceDialog';
 import { CustomSaleDialog } from './CustomSaleDialog';
 import { HeldCartsDialog } from './HeldCartsDialog';
 import { OpenSessionPanel } from './OpenSessionPanel';
 import './pos.css';
 import { ProductGrid } from './ProductGrid';
 import { QtyDialog } from './QtyDialog';
+import { WeightDialog } from './WeightDialog';
 
 const SCAN_GAP_MS = 50;
 
 type Dialog = null | 'custom' | 'held' | 'cart' | 'pay';
+type Choosing =
+  | null
+  | { kind: 'variant'; products: Product[] }
+  | { kind: 'pack'; product: Product }
+  | { kind: 'weight'; product: Product; index?: number };
 
 export function PosScreen() {
   const db = useDb();
@@ -46,6 +56,7 @@ export function PosScreen() {
   const [tab, setTab] = useState('fav');
   const [dialog, setDialog] = useState<Dialog>(null);
   const [qtyIndex, setQtyIndex] = useState<number | null>(null);
+  const [choice, setChoice] = useState<Choosing>(null);
 
   const { printSale } = usePrinting();
   const [done, setDone] = useState<SaleRecords | null>(null);
@@ -91,11 +102,20 @@ export function PosScreen() {
 
   const symbol = db.settings.currencySymbol;
   const add = (p: Product) => setCart((c) => addProduct(c, p));
+  const pick = (p: Product) => {
+    if (isWeighed(p)) setChoice({ kind: 'weight', product: p });
+    else if (packsOf(p).length > 0) setChoice({ kind: 'pack', product: p });
+    else add(p);
+  };
 
   const handleCode = (code: string) => {
-    const product = findByBarcode(db.products, code);
-    if (product) {
-      add(product);
+    const hit = findCode(db.products, code);
+    if (hit) {
+      if (hit.pack) {
+        const pack = hit.pack;
+        setCart((c) => addPack(c, hit.product, pack));
+      } else if (isWeighed(hit.product)) setChoice({ kind: 'weight', product: hit.product });
+      else add(hit.product);
       return;
     }
     if (can('products.edit')) {
@@ -114,15 +134,14 @@ export function PosScreen() {
   };
 
   scanHandler.current = handleCode;
-  scanActive.current = dialog === null && qtyIndex === null && done === null;
+  scanActive.current = dialog === null && qtyIndex === null && done === null && choice === null;
 
   const onSearchKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== 'Enter') return;
     e.preventDefault();
     const code = query.trim();
-    const product = findByBarcode(db.products, code);
-    if (product) {
-      add(product);
+    if (findCode(db.products, code)) {
+      handleCode(code);
       setQuery('');
     } else if (/^\d{4,}$/.test(code)) {
       handleCode(code);
@@ -169,6 +188,15 @@ export function PosScreen() {
     return p.categoryId === tab;
   });
 
+  const tiles = buildTiles(visible, db.products.filter((p) => p.active));
+  const onLineClick = (i: number) => {
+    const l = cart.lines[i];
+    const p = l?.weighed ? db.products.find((x) => x.id === l.productId) : undefined;
+    if (p) setChoice({ kind: 'weight', product: p, index: i });
+    else setQtyIndex(i);
+  };
+  const money = (n: number) => formatMoney(n, symbol);
+
   const actionTiles = query.trim() ? null : (
     <>
       <button type="button" className="tile tile-action" onMouseDown={keepFocus} onClick={() => setDialog('custom')}>
@@ -192,7 +220,7 @@ export function PosScreen() {
     <CartPanel
       cart={cart}
       symbol={symbol}
-      onLineClick={setQtyIndex}
+      onLineClick={onLineClick}
       onClear={clearCart}
       onCheckout={() => setDialog('pay')}
     />
@@ -225,7 +253,15 @@ export function PosScreen() {
           <Link to="/caisse/session" className="btn btn-secondary btn-md">Fermer</Link>
         </div>
         {!query.trim() && <Tabs items={tabs} value={tab} onChange={setTab} ariaLabel="Catégories" />}
-        <ProductGrid products={visible} categories={db.categories} levels={levels} symbol={symbol} onPick={add} actions={actionTiles} />
+        <ProductGrid
+          tiles={tiles}
+          categories={db.categories}
+          levels={levels}
+          symbol={symbol}
+          onPickProduct={pick}
+          onPickGroup={(products) => setChoice({ kind: 'variant', products })}
+          actions={actionTiles}
+        />
       </div>
       {cartPanel}
       <div className="pos-cartbar">
@@ -239,7 +275,7 @@ export function PosScreen() {
           <CartPanel
             cart={cart}
             symbol={symbol}
-            onLineClick={setQtyIndex}
+            onLineClick={onLineClick}
             onClear={clearCart}
             onCheckout={() => setDialog('pay')}
           />
@@ -257,6 +293,76 @@ export function PosScreen() {
             setCart((c) => removeLine(c, qtyIndex));
             setQtyIndex(null);
           }}
+        />
+      )}
+      {choice?.kind === 'variant' && (
+        <ChoiceDialog
+          title="Choisir le format"
+          onClose={() => setChoice(null)}
+          choices={choice.products.map((p) => {
+            const level = stockOf(levels, p.id);
+            return {
+              key: p.id,
+              title: p.variantLabel ?? p.name,
+              detail: `Stock ${formatStock(p, level)}`,
+              price: `${money(p.salePrice)}${isWeighed(p) ? '/kg' : ''}`,
+              warn: needsRestock(p, level),
+              onSelect: () => {
+                setChoice(null);
+                pick(p);
+              },
+            };
+          })}
+        />
+      )}
+      {choice?.kind === 'pack' && (
+        <ChoiceDialog
+          title="À l’unité ou en paquet ?"
+          onClose={() => setChoice(null)}
+          choices={[
+            {
+              key: 'unit',
+              title: 'À l’unité',
+              detail: `Stock ${stockOf(levels, choice.product.id)}`,
+              price: money(choice.product.salePrice),
+              onSelect: () => {
+                add(choice.product);
+                setChoice(null);
+              },
+            },
+            ...packsOf(choice.product).map((pack) => ({
+              key: pack.id,
+              title: pack.label,
+              detail: `${pack.size} unités`,
+              price: money(pack.price),
+              onSelect: () => {
+                setCart((c) => addPack(c, choice.product, pack));
+                setChoice(null);
+              },
+            })),
+          ]}
+        />
+      )}
+      {choice?.kind === 'weight' && (
+        <WeightDialog
+          product={choice.product}
+          symbol={symbol}
+          initialGrams={choice.index === undefined ? undefined : cart.lines[choice.index]?.stockUnits}
+          onClose={() => setChoice(null)}
+          onSave={(g) => {
+            const { product, index } = choice;
+            setCart((c) => (index === undefined ? addWeight(c, product, g) : replaceWeight(c, index, product, g)));
+            setChoice(null);
+          }}
+          onRemove={
+            choice.index === undefined
+              ? undefined
+              : () => {
+                  const index = choice.index!;
+                  setCart((c) => removeLine(c, index));
+                  setChoice(null);
+                }
+          }
         />
       )}
       {dialog === 'custom' && (

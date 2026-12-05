@@ -13,6 +13,14 @@ test('pressKey : zéros de tête, effacement, longueur maximale', () => {
   expect(pressKey('0', '0', 4, true)).toBe('00');
 });
 
+test('mode décimal : virgule unique, 3 décimales max, « , » seul devient « 0, »', () => {
+  expect(pressKey('', ',', 9, false, true)).toBe('0,');
+  expect(pressKey('0,', ',', 9, false, true)).toBe('0,');
+  expect(pressKey('0,75', '0', 9, false, true)).toBe('0,750');
+  expect(pressKey('0,750', '1', 9, false, true)).toBe('0,750');
+  expect(pressKey('0', '7', 9, false, true)).toBe('7');
+});
+
 test('le pavé met à jour la valeur', async () => {
   function Harness() {
     const [v, setV] = useState('');

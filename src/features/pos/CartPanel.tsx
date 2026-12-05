@@ -34,7 +34,7 @@ export function CartPanel({ cart, symbol, onLineClick, onClear, onCheckout }: Pr
             <span className="qty-badge">{l.qty}×</span>
             <span className="list-row-main">
               <span className="list-row-title">{l.label}</span>
-              <span className="list-row-sub">{money(l.unitPrice)} l’unité</span>
+              <span className="list-row-sub">{l.weighed ? 'Pesée' : (l.stockUnits ?? 1) > 1 ? `${money(l.unitPrice)} le paquet` : `${money(l.unitPrice)} l’unité`}</span>
             </span>
             <span className="money">{money(lineTotal(l))}</span>
           </button>
