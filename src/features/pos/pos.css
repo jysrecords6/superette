@@ -48,7 +48,7 @@
   .pos { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
   .pos > .cart { display: none; }
   .pos-catalog { padding: 12px; }
-  .pos-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .pos-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
   .pos-cartbar { display: flex; padding: 8px 12px; background: var(--surface); border-top: 1px solid var(--border); }
   .session-card { margin: 16px; }
 }
