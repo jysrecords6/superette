@@ -43,7 +43,7 @@ test('modifier un produit existant', async () => {
 
 test('le caissier n’a pas accès aux produits', async () => {
   await renderApp({ as: 'cashier', path: '/produits' });
-  expect(screen.getByRole('heading', { name: 'Caisse fermée' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Ouverture de caisse' })).toBeInTheDocument();
 });
 
 test('produit créé depuis un scan inconnu : retour à la caisse avec le produit au panier', async () => {

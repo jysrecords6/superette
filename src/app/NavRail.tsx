@@ -1,5 +1,5 @@
 import {
-  BarChart3, Boxes, Cloud, Lock, Menu, Package, Printer, Receipt, Settings, ShoppingCart, Truck, type LucideIcon,
+  BarChart3, Boxes, KeyRound, Cloud, Lock, Menu, Package, Printer, Receipt, Settings, ShoppingCart, Truck, type LucideIcon,
 } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import type { Action } from '../domain/permissions';
@@ -16,6 +16,7 @@ interface NavItem {
 
 export const NAV_ITEMS: NavItem[] = [
   { to: '/caisse', label: 'Caisse', icon: ShoppingCart, action: 'pos', phone: true },
+  { to: '/caisse/session', label: 'Ouverture\u00a0/ Fermeture', icon: KeyRound, action: 'pos', phone: false },
   { to: '/ventes', label: 'Ventes', icon: Receipt, action: 'sales.view', phone: true },
   { to: '/produits', label: 'Produits', icon: Package, action: 'products.edit', phone: false },
   { to: '/stock', label: 'Stock', icon: Boxes, action: 'stock.view', phone: true },
@@ -48,7 +49,7 @@ export function NavRail() {
     <nav className="nav" aria-label="Navigation principale">
       <div className="nav-items">
         {items.map((i) => (
-          <NavLink key={i.to} to={i.to} className={linkClass(i.phone ? '' : 'tablet-only')}>
+          <NavLink key={i.to} to={i.to} end={i.to === '/caisse'} className={linkClass(i.phone ? '' : 'tablet-only')}>
             <i.icon size={22} aria-hidden="true" />
             <span>{i.label}</span>
           </NavLink>

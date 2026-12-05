@@ -8,7 +8,8 @@ import { useDb, useStockLevels, useStore } from '../../data/StoreContext';
 import { useDevices } from '../../devices/DevicesProvider';
 import { usePrinting } from '../../devices/usePrinting';
 import { addCustomLine, addProduct, cartCount, cartTotal, emptyCart, removeLine, setQty } from '../../domain/cart';
-import { findOpenSession } from '../../domain/cashSession';
+import { findOpenSession, openedBeforeToday } from '../../domain/cashSession';
+import { formatDate } from '../../ui/dates';
 import { formatMoney } from '../../domain/money';
 import type { PaymentDraft } from '../../domain/payment';
 import type { SaleRecords } from '../../domain/sale';
@@ -200,6 +201,12 @@ export function PosScreen() {
   return (
     <div className="pos">
       <div className="pos-catalog">
+        {openedBeforeToday(session, new Date()) && (
+          <div className="pos-banner" role="alert">
+            La caisse est ouverte depuis le {formatDate(session.openedAt)}.{' '}
+            <Link to="/caisse/session">Fermez-la puis rouvrez-la avec le montant du tiroir de ce matin.</Link>
+          </div>
+        )}
         <div className="pos-search">
           <div className="search-box">
             <Search size={18} aria-hidden="true" />
@@ -215,7 +222,7 @@ export function PosScreen() {
               <ScanLine size={20} />
             </button>
           </div>
-          <Link to="/caisse/cloture" className="btn btn-secondary btn-md">Clôturer</Link>
+          <Link to="/caisse/session" className="btn btn-secondary btn-md">Fermer</Link>
         </div>
         {!query.trim() && <Tabs items={tabs} value={tab} onChange={setTab} ariaLabel="Catégories" />}
         <ProductGrid products={visible} categories={db.categories} levels={levels} symbol={symbol} onPick={add} actions={actionTiles} />

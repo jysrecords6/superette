@@ -45,3 +45,19 @@ export function discrepancy(s: CashSession): number {
   if (s.countedCash === null || s.expectedCash === null) return 0;
   return s.countedCash - s.expectedCash;
 }
+
+/** Dernière caisse clôturée (la plus récente), ou null. */
+export function lastClosedSession(sessions: CashSession[]): CashSession | null {
+  let last: CashSession | null = null;
+  for (const s of sessions) {
+    if (s.closedAt !== null && (last === null || s.closedAt > (last.closedAt as string))) last = s;
+  }
+  return last;
+}
+
+/** Vrai si la caisse a été ouverte un jour calendaire antérieur à `now` (heure locale). */
+export function openedBeforeToday(session: CashSession, now: Date): boolean {
+  const o = new Date(session.openedAt);
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return o < start;
+}

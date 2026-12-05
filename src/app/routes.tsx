@@ -6,6 +6,7 @@ import { RequirePermission } from './RequirePermission';
 import { SalesScreen } from '../features/sales/SalesScreen';
 import { SaleDetailScreen } from '../features/sales/SaleDetailScreen';
 import { CloseSessionScreen } from '../features/cash-session/CloseSessionScreen';
+import { SessionScreen } from '../features/cash-session/SessionScreen';
 import { ProductsScreen } from '../features/products/ProductsScreen';
 import { ProductFormScreen } from '../features/products/ProductFormScreen';
 import { StockScreen } from '../features/stock/StockScreen';
@@ -22,6 +23,7 @@ export function AppRoutes() {
         <Route index element={<Navigate to="/caisse" replace />} />
         <Route path="plus" element={<PlusScreen />} />
         <Route path="caisse" element={<PosScreen />} />
+        <Route path="caisse/session" element={<SessionScreen />} />
         <Route path="caisse/cloture" element={<CloseSessionScreen />} />
         <Route path="ventes" element={<RequirePermission action="sales.view"><SalesScreen /></RequirePermission>} />
         <Route path="ventes/:id" element={<RequirePermission action="sales.view"><SaleDetailScreen /></RequirePermission>} />

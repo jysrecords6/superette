@@ -36,7 +36,7 @@ export function CloseSessionScreen() {
     return (
       <div className="page">
         <div className="session-card">
-          <h1>Caisse clôturée</h1>
+          <h1>Caisse fermée</h1>
           <div className="list">
             <Row label="Espèces attendues" value={money(closed.expectedCash ?? 0)} />
             <Row label="Espèces comptées" value={money(closed.countedCash ?? 0)} />
@@ -66,7 +66,7 @@ export function CloseSessionScreen() {
   return (
     <div className="page">
       <div className="session-card">
-        <h1>Clôture de caisse</h1>
+        <h1>Fermeture de caisse</h1>
         <div className="list">
           <Row label="Fond de caisse" value={money(open.openingFloat)} />
           <Row label="Ventes en espèces" value={money(sessionCashSales(open.id, db.sales, db.payments))} />
@@ -88,7 +88,7 @@ export function CloseSessionScreen() {
             }
           }}
         >
-          Clôturer la caisse
+          Fermer la caisse
         </Button>
       </div>
     </div>

@@ -1,4 +1,4 @@
-import { buildCloseSession, buildOpenSession, discrepancy, expectedCash, findOpenSession, sessionCashSales } from './cashSession';
+import { buildCloseSession, buildOpenSession, discrepancy, expectedCash, findOpenSession, lastClosedSession, openedBeforeToday, sessionCashSales } from './cashSession';
 import type { Payment, Sale } from './types';
 
 const sale = (id: string, sessionId: string, status: Sale['status'] = 'completed'): Sale => ({
@@ -32,4 +32,23 @@ test('clôture et écart', () => {
   expect(findOpenSession([closed])).toBeNull();
   expect(() => buildCloseSession(closed, { employeeId: 'e2', countedCash: 1, expected: 1, now: 'T3' })).toThrow('Caisse déjà clôturée');
   expect(() => buildCloseSession(s, { employeeId: 'e2', countedCash: -5, expected: 1, now: 'T3' })).toThrow('Montant compté invalide');
+});
+
+
+const ses = (id: string, openedAt: string, closedAt: string | null, countedCash: number | null = null) => ({
+  id, openedAt, openedById: 'e', openingFloat: 0, closedAt, closedById: closedAt ? 'e' : null, expectedCash: null, countedCash,
+});
+
+test('lastClosedSession : la plus récente clôturée', () => {
+  expect(lastClosedSession([])).toBeNull();
+  const a = ses('a', '2026-12-01T08:00:00', '2026-12-01T21:00:00', 1000);
+  const b = ses('b', '2026-12-02T08:00:00', '2026-12-02T21:00:00', 2000);
+  const c = ses('c', '2026-12-03T08:00:00', null);
+  expect(lastClosedSession([b, a, c])?.id).toBe('b');
+});
+
+test('openedBeforeToday', () => {
+  const now = new Date(2026, 11, 5, 9, 0);
+  expect(openedBeforeToday(ses('x', new Date(2026, 11, 4, 20, 0).toISOString(), null), now)).toBe(true);
+  expect(openedBeforeToday(ses('y', new Date(2026, 11, 5, 7, 30).toISOString(), null), now)).toBe(false);
 });

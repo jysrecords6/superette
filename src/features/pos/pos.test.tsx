@@ -15,7 +15,7 @@ const cart = () => screen.getByRole('region', { name: 'Panier' });
 
 test('caisse fermée : ouverture avec fond de caisse', async () => {
   const { user, store } = await renderApp({ as: 'cashier', path: '/caisse' });
-  expect(screen.getByRole('heading', { name: 'Caisse fermée' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Ouverture de caisse' })).toBeInTheDocument();
   for (const k of ['1', '00', '00']) await user.click(screen.getByRole('button', { name: k }));
   await user.click(screen.getByRole('button', { name: 'Ouvrir la caisse' }));
   expect(products()).toBeInTheDocument();
