@@ -1,5 +1,6 @@
 import { quickCashAmounts } from '../domain/cash';
 import { stockLevels, stockOf } from '../domain/stock';
+import { formatKg, isWeighed, weighedPrice } from '../domain/units';
 import { formatTicketNumber } from '../domain/ticket';
 import { demoProductImage } from './productArt';
 import {
@@ -12,15 +13,15 @@ export const DEMO_PINS = { gerante: '1234', caissier: '0000' };
 export const CATALOG: { name: string; color: string; items: [string, number][] }[] = [
   { name: 'Boissons', color: '#2563EB', items: [
     ['Coca-Cola 33 cl', 400], ['Coca-Cola 1,5 L', 1000], ['Fanta orange 33 cl', 400], ['Sprite 33 cl', 400],
-    ['Eau minérale 0,5 L', 200], ['Eau minérale 1,5 L', 400], ['Jus de bissap 1 L', 1000], ['Jus de gingembre 1 L', 1000],
+    ['Eau AWA 30 cl', 150], ['Eau AWA 50 cl', 200], ['Eau AWA 1 L', 300], ['Eau AWA 1,5 L', 400], ['Eau AWA 15 L', 2000], ['Jus de bissap 1 L', 1000], ['Jus de gingembre 1 L', 1000],
     ['Malta 33 cl', 500], ['Youki 30 cl', 350], ['Bière locale 65 cl', 800], ["Jus d'orange 1 L", 1500],
     ['Boisson énergisante 25 cl', 600],
   ] },
   { name: 'Épicerie', color: '#D97706', items: [
     ['Riz parfumé 1 kg', 900], ['Riz brisé 5 kg', 3750], ['Huile végétale 1 L', 1500], ['Sucre en poudre 1 kg', 800],
     ['Sucre en morceaux 1 kg', 1000], ['Farine de blé 1 kg', 700], ['Spaghetti 500 g', 450], ['Macaroni 500 g', 450],
-    ['Sel 500 g', 200], ['Bouillon cube (boîte)', 1000], ['Concentré de tomate 400 g', 650], ['Oignons 1 kg', 600],
-    ['Mayonnaise 250 g', 900], ['Vinaigre 1 L', 500],
+    ['Sel 500 g', 200], ['Bouillon cube', 25], ['Concentré de tomate 400 g', 650], ['Oignons', 600],
+    ['Mayonnaise 250 g', 900], ['Vinaigre 1 L', 500], ['Riz au détail', 650], ['Sucre au détail', 750],
   ] },
   { name: 'Produits laitiers', color: '#0891B2', items: [
     ['Lait concentré sucré 397 g', 650], ['Lait en poudre 400 g', 2500], ['Lait UHT 1 L', 1000], ['Yaourt nature 125 g', 300],
@@ -55,6 +56,17 @@ export const CATALOG: { name: string; color: string; items: [string, number][] }
   ] },
 ];
 
+const VARIANTS: Record<string, [string, string]> = {
+  'Eau AWA 30 cl': ['Eau AWA', '30 cl'], 'Eau AWA 50 cl': ['Eau AWA', '50 cl'], 'Eau AWA 1 L': ['Eau AWA', '1 L'],
+  'Eau AWA 1,5 L': ['Eau AWA', '1,5 L'], 'Eau AWA 15 L': ['Eau AWA', '15 L'],
+};
+const PACKS: Record<string, { label: string; size: number; price: number }[]> = {
+  'Coca-Cola 33 cl': [{ label: 'Pack de 6', size: 6, price: 2200 }],
+  'Sprite 33 cl': [{ label: 'Pack de 6', size: 6, price: 2200 }],
+  'Bouillon cube': [{ label: 'Boîte de 20', size: 20, price: 450 }],
+};
+const WEIGHED = new Set(['Oignons', 'Riz au détail', 'Sucre au détail']);
+
 function mulberry32(seed: number): () => number {
   let a = seed;
   return () => {
@@ -65,7 +77,7 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-const costOf = (price: number) => Math.max(25, Math.round((price * 0.78) / 25) * 25);
+const costOf = (price: number) => price <= 25 ? 20 : Math.max(25, Math.round((price * 0.78) / 25) * 25);
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
 export function createDemoDb(now: Date = new Date()): Db {
@@ -97,8 +109,11 @@ export function createDemoDb(now: Date = new Date()): Db {
       const n = products.length + 1;
       products.push({
         id: `prod-${n}`, name, categoryId: categories[ci].id, salePrice: price, costPrice: costOf(price),
-        alertThreshold: 5, favorite: ii < 2, photo: demoProductImage(name), active: true,
+        alertThreshold: WEIGHED.has(name) ? 5000 : 5, favorite: ii < 2 || name === 'Eau AWA 1,5 L', photo: demoProductImage(name), active: true,
         barcodes: [`61${String(n).padStart(11, '0')}`], createdAt: at(90, 8), updatedAt: at(90, 8),
+        groupName: VARIANTS[name]?.[0] ?? null, variantLabel: VARIANTS[name]?.[1] ?? null,
+        unit: WEIGHED.has(name) ? 'kg' : 'piece',
+        packs: (PACKS[name] ?? []).map((pk, k) => ({ id: `pack-${n}-${k}`, ...pk, barcode: `62${String(n).padStart(9, '0')}${k}` })),
       });
     }),
   );
@@ -110,7 +125,7 @@ export function createDemoDb(now: Date = new Date()): Db {
   ];
 
   const movements: StockMovement[] = products.map((p) => ({
-    id: id('mv'), productId: p.id, qty: 200 + Math.floor(rand() * 100), type: 'adjustment', refId: null,
+    id: id('mv'), productId: p.id, qty: isWeighed(p) ? 20_000 + Math.floor(rand() * 30) * 1000 : 200 + Math.floor(rand() * 100), type: 'adjustment', refId: null,
     reason: 'Stock initial', employeeId: 'emp-gerante', createdAt: at(90, 7),
   }));
 
@@ -123,9 +138,9 @@ export function createDemoDb(now: Date = new Date()): Db {
     };
     for (let k = 0; k < 6; k++) {
       const prod = pick(products);
-      const line: PurchaseLine = { id: id('pl'), purchaseId: purchase.id, productId: prod.id, qty: 24, unitCost: prod.costPrice };
+      const line: PurchaseLine = { id: id('pl'), purchaseId: purchase.id, productId: prod.id, qty: isWeighed(prod) ? 25_000 : 24, unitCost: prod.costPrice };
       purchaseLines.push(line);
-      purchase.total += line.qty * line.unitCost;
+      purchase.total += isWeighed(prod) ? Math.round((line.qty * line.unitCost) / 1000) : line.qty * line.unitCost;
       movements.push({
         id: id('mv'), productId: prod.id, qty: line.qty, type: 'purchase', refId: purchase.id, reason: null,
         employeeId: 'emp-gerante', createdAt: at(daysAgo, 7),
@@ -162,8 +177,29 @@ export function createDemoDb(now: Date = new Date()): Db {
         const prod = pick(products);
         if (used.has(prod.id)) continue;
         used.add(prod.id);
+        if (isWeighed(prod)) {
+          const grams = 250 * (1 + Math.floor(rand() * 6));
+          const unitPrice = weighedPrice(prod.salePrice, grams);
+          lines.push({
+            id: id('sl'), saleId: sale.id, productId: prod.id, label: `${prod.name} — ${formatKg(grams)}`, qty: 1, stockUnits: grams,
+            unitPrice, unitCost: weighedPrice(prod.costPrice, grams),
+          });
+          movements.push({ id: id('mv'), productId: prod.id, qty: -grams, type: 'sale', refId: sale.id, reason: null, employeeId, createdAt });
+          sale.total += unitPrice;
+          continue;
+        }
+        const pack = prod.packs?.[0];
+        if (pack && (prod.name === 'Coca-Cola 33 cl' || prod.name === 'Sprite 33 cl') && rand() < 0.1) {
+          lines.push({
+            id: id('sl'), saleId: sale.id, productId: prod.id, label: `${prod.name} — ${pack.label}`, qty: 1, stockUnits: pack.size,
+            unitPrice: pack.price, unitCost: prod.costPrice * pack.size,
+          });
+          movements.push({ id: id('mv'), productId: prod.id, qty: -pack.size, type: 'sale', refId: sale.id, reason: null, employeeId, createdAt });
+          sale.total += pack.price;
+          continue;
+        }
         const qty = 1 + Math.floor(rand() * 3);
-        lines.push({ id: id('sl'), saleId: sale.id, productId: prod.id, label: prod.name, qty, unitPrice: prod.salePrice, unitCost: prod.costPrice });
+        lines.push({ id: id('sl'), saleId: sale.id, productId: prod.id, label: prod.name, qty, stockUnits: 1, unitPrice: prod.salePrice, unitCost: prod.costPrice });
         movements.push({ id: id('mv'), productId: prod.id, qty: -qty, type: 'sale', refId: sale.id, reason: null, employeeId, createdAt });
         sale.total += qty * prod.salePrice;
       }
@@ -186,7 +222,7 @@ export function createDemoDb(now: Date = new Date()): Db {
         sale.voidedById = 'emp-gerante';
         sale.voidReason = 'Erreur de saisie';
         for (const l of lines) {
-          movements.push({ id: id('mv'), productId: l.productId as string, qty: l.qty, type: 'void', refId: sale.id, reason: 'Erreur de saisie', employeeId: 'emp-gerante', createdAt });
+          movements.push({ id: id('mv'), productId: l.productId as string, qty: l.qty * (l.stockUnits ?? 1), type: 'void', refId: sale.id, reason: 'Erreur de saisie', employeeId: 'emp-gerante', createdAt });
         }
       } else if (paidCash) {
         cash += sale.total;
@@ -201,7 +237,7 @@ export function createDemoDb(now: Date = new Date()): Db {
   const levels = stockLevels(movements);
   products.forEach((p, i) => {
     if (i % 9 !== 0) return;
-    const diff = 2 - stockOf(levels, p.id);
+    const diff = (isWeighed(p) ? 2000 : 2) - stockOf(levels, p.id);
     if (diff !== 0) {
       movements.push({ id: id('mv'), productId: p.id, qty: diff, type: 'adjustment', refId: null, reason: 'Correction', employeeId: 'emp-gerante', createdAt: at(1, 21, 30) });
     }

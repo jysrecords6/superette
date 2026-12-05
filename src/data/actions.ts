@@ -2,11 +2,12 @@ import { buildCloseSession, buildOpenSession, expectedCash, findOpenSession } fr
 import { buildInventoryMovements } from '../domain/inventory';
 import type { PaymentDraft } from '../domain/payment';
 import { hashPin, isValidPin } from '../domain/pin';
-import { cleanBarcodes, validateProduct, type ProductDraft, type ProductErrors } from '../domain/product';
+import { cleanBarcodes, productFromDraft, validateProduct, type ProductDraft, type ProductErrors } from '../domain/product';
 import { buildPurchase, type PurchaseLineDraft } from '../domain/purchase';
 import { buildSale, buildVoid, type SaleRecords } from '../domain/sale';
 import { buildAdjustment, stockLevels } from '../domain/stock';
 import { formatTicketNumber } from '../domain/ticket';
+import { isWeighed, unitOf } from '../domain/units';
 import type {
   Cart, CashSession, Category, Db, Employee, HeldCart, Id, Product, Role, Settings, Supplier,
 } from '../domain/types';
@@ -90,7 +91,17 @@ export function saveProduct(store: Store, draft: ProductDraft, id: Id | null, no
   const errors = validateProduct(d, db.products, id);
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   const existing = id ? db.products.find((p) => p.id === id) : undefined;
-  const product: Product = { ...d, id: existing?.id ?? newId(), createdAt: existing?.createdAt ?? now, updatedAt: now };
+  if (existing && unitOf(existing) !== d.unit && db.movements.some((m) => m.productId === existing.id)) {
+    return {
+      ok: false,
+      errors: {
+        unit: d.unit === 'kg'
+          ? 'Impossible de passer au poids : ce produit a déjà du stock ou des ventes'
+          : 'Impossible de repasser à l’unité : ce produit a déjà du stock ou des ventes',
+      },
+    };
+  }
+  const product: Product = { ...productFromDraft(d), id: existing?.id ?? newId(), createdAt: existing?.createdAt ?? now, updatedAt: now };
   store.update((x) => ({
     ...x,
     products: existing ? x.products.map((p) => (p.id === product.id ? product : p)) : [...x.products, product],
@@ -151,7 +162,11 @@ export function recordPurchase(
   i: { supplierId: Id; date: string; lines: PurchaseLineDraft[]; employeeId: Id; now?: string },
 ) {
   const now = i.now ?? nowIso();
-  const r = buildPurchase({ supplierId: i.supplierId, date: i.date, lines: i.lines, employeeId: i.employeeId, now, newId });
+  const lines = i.lines.map((l) => {
+    const p = store.get().products.find((x) => x.id === l.productId);
+    return p && isWeighed(p) ? { ...l, scale: 1000 } : l;
+  });
+  const r = buildPurchase({ supplierId: i.supplierId, date: i.date, lines, employeeId: i.employeeId, now, newId });
   const lastCost = new Map(r.lines.map((l) => [l.productId, l.unitCost]));
   store.update((d) => ({
     ...d,

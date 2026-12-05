@@ -1,6 +1,6 @@
 import { addProduct, emptyCart } from '../domain/cart';
 import { cashPayment, mobilePayment } from '../domain/payment';
-import { emptyProductDraft } from '../domain/product';
+import { draftFromProduct, emptyProductDraft } from '../domain/product';
 import { hashPin } from '../domain/pin';
 import { needsRestock, stockLevels, stockOf } from '../domain/stock';
 import type { Db } from '../domain/types';
@@ -164,4 +164,27 @@ test('employés : la règle « une gérante active » vérifie l’état frais a
   }));
   await expect(pending).rejects.toThrow('Il faut au moins une gérante active');
   expect(store.get().employees.find((e) => e.id === 'emp-gerante')?.active).toBe(true);
+});
+
+test('saveProduct enregistre formats et paquets', () => {
+  const store = createStore(makeTestDb());
+  const r = saveProduct(store, { ...emptyProductDraft('cat-boissons'), name: 'Eau AWA 1,5 L', salePrice: 400, groupName: 'Eau AWA', variantLabel: '1,5 L', packs: [{ id: 'k1', label: 'Pack de 6', size: 6, price: 2200, barcode: ' 999 ' }] }, null);
+  expect(r.ok && r.product).toMatchObject({ groupName: 'Eau AWA', variantLabel: '1,5 L', unit: 'piece', packs: [{ barcode: '999' }] });
+});
+
+test("changer l'unité d'un produit qui a des mouvements est refusé", () => {
+  const store = createStore(makeTestDb());
+  const coca = store.get().products.find((p) => p.id === 'coca')!;
+  const r = saveProduct(store, { ...draftFromProduct(coca), unit: 'kg' }, 'coca');
+  expect(r.ok).toBe(false);
+  expect(!r.ok && r.errors.unit).toBe('Impossible de passer au poids : ce produit a déjà du stock ou des ventes');
+});
+
+test('achat au poids : stock en grammes, total au kg', () => {
+  const store = createStore(makeTestDb());
+  saveProduct(store, { ...emptyProductDraft('cat-epicerie'), name: 'Oignons', salePrice: 600, costPrice: 450, unit: 'kg' }, null);
+  const oig = store.get().products.find((p) => p.name === 'Oignons')!;
+  const r = recordPurchase(store, { supplierId: 'sup-1', date: '2026-12-05', lines: [{ productId: oig.id, qty: 25_000, unitCost: 450 }], employeeId: 'emp-gerante' });
+  expect(r.purchase.total).toBe(11_250);
+  expect(stockOf(stockLevels(store.get().movements), oig.id)).toBe(25_000);
 });
