@@ -3,14 +3,19 @@ import { useState, type KeyboardEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../app/AuthContext';
 import { usePosCart } from '../../app/PosCartContext';
-import { deleteHeldCart, holdCart, resumeHeldCart } from '../../data/actions';
+import { deleteHeldCart, holdCart, recordSale, resumeHeldCart } from '../../data/actions';
 import { useDb, useStockLevels, useStore } from '../../data/StoreContext';
 import { useDevices } from '../../devices/DevicesProvider';
+import { usePrinting } from '../../devices/usePrinting';
 import { addCustomLine, addProduct, cartCount, cartTotal, emptyCart, removeLine, setQty } from '../../domain/cart';
 import { findOpenSession } from '../../domain/cashSession';
 import { formatMoney } from '../../domain/money';
+import type { PaymentDraft } from '../../domain/payment';
+import type { SaleRecords } from '../../domain/sale';
 import { findByBarcode, matchesProduct } from '../../domain/search';
 import type { Product } from '../../domain/types';
+import { PaymentSheet } from '../payment/PaymentSheet';
+import { SaleDoneDialog } from '../payment/SaleDoneDialog';
 import { Button } from '../../ui/Button';
 import { Modal } from '../../ui/Modal';
 import { Tabs } from '../../ui/Tabs';
@@ -29,7 +34,7 @@ export function PosScreen() {
   const db = useDb();
   const store = useStore();
   const levels = useStockLevels();
-  const { can } = useAuth();
+  const { can, employee } = useAuth();
   const { cart, setCart } = usePosCart();
   const { scanner } = useDevices();
   const toast = useToast();
@@ -38,6 +43,9 @@ export function PosScreen() {
   const [tab, setTab] = useState('fav');
   const [dialog, setDialog] = useState<Dialog>(null);
   const [qtyIndex, setQtyIndex] = useState<number | null>(null);
+
+  const { printSale } = usePrinting();
+  const [done, setDone] = useState<SaleRecords | null>(null);
 
   const session = findOpenSession(db.cashSessions);
   if (!session) return <OpenSessionPanel />;
@@ -85,6 +93,18 @@ export function PosScreen() {
     holdCart(store, cart, '');
     setCart(emptyCart);
     toast.show('Panier mis en attente');
+  };
+
+  const completeSale = (payments: PaymentDraft[]) => {
+    try {
+      const records = recordSale(store, { cart, payments, employeeId: employee!.id });
+      setCart(emptyCart);
+      setDialog(null);
+      setDone(records);
+      if (db.settings.autoPrint) void printSale(records.sale.id);
+    } catch (e) {
+      toast.show((e as Error).message);
+    }
   };
 
   const categories = [...db.categories].sort((a, b) => a.position - b.position);
@@ -204,7 +224,23 @@ export function PosScreen() {
           }}
         />
       )}
-      {/* paiement */}
+      {dialog === 'pay' && (
+        <PaymentSheet
+          total={cartTotal(cart)}
+          settings={db.settings}
+          onCancel={() => setDialog(null)}
+          onDone={completeSale}
+        />
+      )}
+      {done && (
+        <SaleDoneDialog
+          sale={done.sale}
+          change={done.payments.reduce((sum, p) => sum + p.change, 0)}
+          symbol={symbol}
+          onReprint={() => void printSale(done.sale.id)}
+          onClose={() => setDone(null)}
+        />
+      )}
     </div>
   );
 }
