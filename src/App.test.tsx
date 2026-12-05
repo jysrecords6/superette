@@ -33,3 +33,18 @@ test('Plus n’affiche que les écrans autorisés', async () => {
   expect(screen.getByRole('heading', { name: 'Plus' })).toBeInTheDocument();
   expect(screen.queryByRole('link', { name: 'Réglages' })).not.toBeInTheDocument();
 });
+
+test('écran de verrouillage : rappel des codes de démonstration', async () => {
+  await renderApp();
+  expect(screen.getByText('Démo : Aïcha 1234 · Moussa 0000')).toBeInTheDocument();
+});
+
+test('PIN sans crypto.subtle (HTTP) : message explicite et points remis à zéro', async () => {
+  const spy = vi.spyOn(crypto.subtle, 'digest').mockRejectedValue(new Error('indisponible'));
+  const { user } = await renderApp();
+  await user.click(screen.getByRole('button', { name: /Moussa/ }));
+  for (const d of '0000') await user.click(screen.getByRole('button', { name: d }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Connexion impossible : ouvrez l’application en HTTPS');
+  expect(screen.getByLabelText('0 chiffres saisis')).toBeInTheDocument();
+  spy.mockRestore();
+});

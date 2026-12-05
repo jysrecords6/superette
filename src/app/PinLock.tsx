@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { verifyPin } from '../domain/pin';
 import type { Employee } from '../domain/types';
 import { initials, roleLabel } from '../data/labels';
+import { DEMO_PINS } from '../demo/seed';
 import { useDb } from '../data/StoreContext';
 import { Button } from '../ui/Button';
 import { Numpad } from '../ui/Numpad';
@@ -17,14 +18,20 @@ export function PinLock() {
   useEffect(() => {
     if (!selected || pin.length < 4) return;
     let cancelled = false;
-    void verifyPin(selected, pin).then((ok) => {
-      if (cancelled) return;
-      if (ok) signIn(selected);
-      else {
-        setError('Code incorrect');
+    verifyPin(selected, pin)
+      .then((ok) => {
+        if (cancelled) return;
+        if (ok) signIn(selected);
+        else {
+          setError('Code incorrect');
+          setPin('');
+        }
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setError('Connexion impossible : ouvrez l’application en HTTPS');
         setPin('');
-      }
-    });
+      });
     return () => {
       cancelled = true;
     };
@@ -48,6 +55,9 @@ export function PinLock() {
                   </button>
                 ))}
             </div>
+            <p className="muted lock-hint">
+              Démo : Aïcha {DEMO_PINS.gerante} · Moussa {DEMO_PINS.caissier}
+            </p>
           </>
         ) : (
           <>
