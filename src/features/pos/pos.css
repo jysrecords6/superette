@@ -12,7 +12,7 @@
   overflow-y: auto; align-content: start; padding-bottom: 16px;
 }
 .tile {
-  position: relative; aspect-ratio: 1 / 0.82; overflow: visible; display: flex; flex-direction: column;
+  position: relative; aspect-ratio: 1 / 1.08; overflow: visible; display: flex; flex-direction: column;
   justify-content: flex-end; align-items: flex-start; gap: 2px; padding: 12px; border: none;
   border-radius: var(--radius); color: #fff; text-align: left; cursor: pointer;
   background-size: cover; background-position: center;
@@ -25,6 +25,11 @@
   position: absolute; top: 8px; right: 8px; padding: 2px 6px; border-radius: 999px;
   background: var(--warning-soft); color: var(--warning); font-size: 11px; font-weight: 700;
 }
+.tile-photo { background: var(--surface); color: var(--text); border: 1px solid var(--border); padding: 8px 10px 10px; }
+.tile-photo::before { display: none; }
+.tile-photo .tile-name { padding-right: 0; font-size: 14px; }
+.tile-photo .tile-price { color: var(--muted); opacity: 1; }
+.tile-img { align-self: stretch; flex: 1 1 0; min-height: 0; background: center / contain no-repeat; margin-bottom: 4px; }
 .tile-action { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
 .tile-action::before { display: none; }
 .tile-action svg { color: var(--accent); margin-bottom: auto; }
@@ -49,6 +54,7 @@
   .pos > .cart { display: none; }
   .pos-catalog { padding: 12px; }
   .pos-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .tile { aspect-ratio: 1 / 0.9; }
   .pos-cartbar { display: flex; padding: 8px 12px; background: var(--surface); border-top: 1px solid var(--border); }
   .session-card { margin: 16px; }
 }

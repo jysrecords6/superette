@@ -1,6 +1,7 @@
 import { quickCashAmounts } from '../domain/cash';
 import { stockLevels, stockOf } from '../domain/stock';
 import { formatTicketNumber } from '../domain/ticket';
+import { demoProductImage } from './productArt';
 import {
   CASH, type CashSession, type Category, type Db, type Employee, type Payment, type Product,
   type Purchase, type PurchaseLine, type Sale, type SaleLine, type StockMovement, type Supplier,
@@ -8,7 +9,7 @@ import {
 
 export const DEMO_PINS = { gerante: '1234', caissier: '0000' };
 
-const CATALOG: { name: string; color: string; items: [string, number][] }[] = [
+export const CATALOG: { name: string; color: string; items: [string, number][] }[] = [
   { name: 'Boissons', color: '#2563EB', items: [
     ['Coca-Cola 33 cl', 400], ['Coca-Cola 1,5 L', 1000], ['Fanta orange 33 cl', 400], ['Sprite 33 cl', 400],
     ['Eau minérale 0,5 L', 200], ['Eau minérale 1,5 L', 400], ['Jus de bissap 1 L', 1000], ['Jus de gingembre 1 L', 1000],
@@ -96,7 +97,7 @@ export function createDemoDb(now: Date = new Date()): Db {
       const n = products.length + 1;
       products.push({
         id: `prod-${n}`, name, categoryId: categories[ci].id, salePrice: price, costPrice: costOf(price),
-        alertThreshold: 5, favorite: ii < 2, photo: null, active: true,
+        alertThreshold: 5, favorite: ii < 2, photo: demoProductImage(name), active: true,
         barcodes: [`61${String(n).padStart(11, '0')}`], createdAt: at(90, 8), updatedAt: at(90, 8),
       });
     }),

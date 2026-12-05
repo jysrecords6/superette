@@ -23,11 +23,12 @@ export function ProductGrid({ products, categories, levels, symbol, onPick, acti
           <button
             key={p.id}
             type="button"
-            className="tile"
-            style={p.photo ? { backgroundImage: `url(${p.photo})` } : { background: colorOf(p.categoryId) }}
+            className={p.photo ? 'tile tile-photo' : 'tile'}
+            style={p.photo ? undefined : { background: colorOf(p.categoryId) }}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => onPick(p)}
           >
+            {p.photo && <span className="tile-img" style={{ backgroundImage: `url("${p.photo}")` }} aria-hidden="true" />}
             {needsRestock(p, level) && <span className="tile-badge">Stock {level}</span>}
             <span className="tile-name">{p.name}</span>
             <span className="tile-price">{formatMoney(p.salePrice, symbol)}</span>
