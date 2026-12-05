@@ -95,15 +95,17 @@ export function PosScreen() {
     toast.show('Panier mis en attente');
   };
 
-  const completeSale = (payments: PaymentDraft[]) => {
+  const completeSale = (payments: PaymentDraft[]): boolean => {
     try {
       const records = recordSale(store, { cart, payments, employeeId: employee!.id });
       setCart(emptyCart);
       setDialog(null);
       setDone(records);
       if (db.settings.autoPrint) void printSale(records.sale.id);
+      return true;
     } catch (e) {
       toast.show((e as Error).message);
+      return false;
     }
   };
 

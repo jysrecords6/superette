@@ -15,7 +15,7 @@ interface Props {
   total: number;
   settings: Settings;
   onCancel(): void;
-  onDone(payments: PaymentDraft[]): void;
+  onDone(payments: PaymentDraft[]): boolean | void;
 }
 
 export function PaymentSheet({ total, settings, onCancel, onDone }: Props) {
@@ -35,7 +35,12 @@ export function PaymentSheet({ total, settings, onCancel, onDone }: Props) {
   const finish = () => {
     if (submitted.current || !covered) return;
     submitted.current = true;
-    onDone(payments);
+    try {
+      if (onDone(payments) === false) submitted.current = false;
+    } catch (e) {
+      submitted.current = false;
+      throw e;
+    }
   };
   const operator = settings.operators.find((o) => o.id === asking);
 

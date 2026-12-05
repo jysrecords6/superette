@@ -21,3 +21,16 @@ test('parcours complet : tuiles → espèces → vente terminée', async () => {
   await user.click(within(done).getByRole('button', { name: 'Nouvelle vente' }));
   expect(within(screen.getByRole('region', { name: 'Panier' })).getByText('Scannez ou touchez un produit')).toBeInTheDocument();
 });
+
+test('double appui sur « Terminer la vente » : une seule vente enregistrée', async () => {
+  const s = createStore(makeTestDb());
+  openCashSession(s, { employeeId: 'emp-caissier', openingFloat: 0 });
+  const next = s.get().settings.nextTicketNumber;
+  const { user, store } = await renderApp({ db: s.get(), as: 'cashier', path: '/caisse' });
+  await user.click(within(screen.getByRole('region', { name: 'Produits' })).getByRole('button', { name: /Coca-Cola 33 cl/ }));
+  await user.click(screen.getAllByRole('button', { name: /^Encaisser/ })[0]);
+  await user.click(screen.getByRole('button', { name: '1 000 F' }));
+  await user.dblClick(screen.getByRole('button', { name: 'Terminer la vente' }));
+  expect(store.get().sales).toHaveLength(1);
+  expect(store.get().settings.nextTicketNumber).toBe(next + 1);
+});

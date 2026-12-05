@@ -55,3 +55,13 @@ test('double appui sur « Terminer la vente » : une seule vente', async () => {
   await user.dblClick(screen.getByRole('button', { name: 'Terminer la vente' }));
   expect(onDone).toHaveBeenCalledTimes(1);
 });
+
+test('échec de l’enregistrement : un nouvel appui relance onDone', async () => {
+  const onDone = vi.fn().mockReturnValue(false);
+  render(<PaymentSheet total={1000} settings={settings} onCancel={() => {}} onDone={onDone} />);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: '1 000 F' }));
+  await user.click(screen.getByRole('button', { name: 'Terminer la vente' }));
+  await user.click(screen.getByRole('button', { name: 'Terminer la vente' }));
+  expect(onDone).toHaveBeenCalledTimes(2);
+});
