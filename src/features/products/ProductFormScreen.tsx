@@ -5,15 +5,24 @@ import { usePosCart } from '../../app/PosCartContext';
 import { saveProduct } from '../../data/actions';
 import { useDb, useStore } from '../../data/StoreContext';
 import { useDevices } from '../../devices/DevicesProvider';
+import { newId } from '../../data/id';
 import { addProduct } from '../../domain/cart';
 import { draftFromProduct, emptyProductDraft, type ProductDraft, type ProductErrors } from '../../domain/product';
+import { kgInput, parseKg, unitOf } from '../../domain/units';
 import { Button } from '../../ui/Button';
 import { Field, toInt } from '../../ui/Field';
 import { resizeImage } from '../../ui/image';
 import { useToast } from '../../ui/Toast';
 import './products.css';
 
+/** Remonte le formulaire quand on passe d'une fiche à « Ajouter un format » (même composant, autre route). */
 export function ProductFormScreen() {
+  const { id } = useParams();
+  const [params] = useSearchParams();
+  return <ProductForm key={`${id ?? ''}|${params.get('format') ?? ''}`} />;
+}
+
+function ProductForm() {
   const { id } = useParams();
   const [params] = useSearchParams();
   const db = useDb();
@@ -24,14 +33,33 @@ export function ProductFormScreen() {
   const { scanner } = useDevices();
   const existing = id ? db.products.find((p) => p.id === id) : undefined;
   const prefilledCode = params.get('code');
+  const formatId = params.get('format');
+  const source = !existing && formatId ? db.products.find((p) => p.id === formatId) : undefined;
   const [draft, setDraft] = useState<ProductDraft>(() =>
-    existing ? draftFromProduct(existing) : { ...emptyProductDraft(), barcodes: prefilledCode ? [prefilledCode] : [] },
+    existing
+      ? draftFromProduct(existing)
+      : {
+          ...emptyProductDraft(source?.categoryId),
+          groupName: source?.groupName ?? '',
+          name: source?.groupName ? `${source.groupName} ` : '',
+          photo: source?.photo ?? null,
+          favorite: source?.favorite ?? false,
+          unit: source ? unitOf(source) : 'piece',
+          barcodes: prefilledCode ? [prefilledCode] : [],
+        },
   );
-  const [numbers, setNumbers] = useState(() => ({
-    salePrice: existing ? String(existing.salePrice) : '',
-    costPrice: existing ? String(existing.costPrice) : '',
-    alertThreshold: String(existing?.alertThreshold ?? 5),
-  }));
+  const initial = existing ?? source;
+  const [numbers, setNumbers] = useState(() => {
+    const threshold = initial?.alertThreshold ?? 5;
+    return {
+      salePrice: existing ? String(existing.salePrice) : '',
+      costPrice: existing ? String(existing.costPrice) : '',
+      alertThreshold: initial && unitOf(initial) === 'kg' ? kgInput(threshold) : String(threshold),
+    };
+  });
+  const [packRows, setPackRows] = useState(() =>
+    (existing?.packs ?? []).map((k) => ({ id: k.id, label: k.label, size: String(k.size), price: String(k.price), barcode: k.barcode ?? '' })),
+  );
   const [newCode, setNewCode] = useState('');
   const [errors, setErrors] = useState<ProductErrors>({});
 
@@ -52,6 +80,10 @@ export function ProductFormScreen() {
     const code = await scanner.scan();
     if (code) addCode(code);
   };
+  const weighed = draft.unit === 'kg';
+  const setPack = (id: string, patch: Partial<(typeof packRows)[number]>) =>
+    setPackRows((rows) => rows.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  const groupMates = existing?.groupName ? db.products.filter((p) => p.id !== existing.id && p.groupName === existing.groupName) : [];
   const save = () => {
     const result = saveProduct(
       store,
@@ -59,7 +91,10 @@ export function ProductFormScreen() {
         ...draft,
         salePrice: toInt(numbers.salePrice),
         costPrice: numbers.costPrice.trim() === '' ? 0 : toInt(numbers.costPrice),
-        alertThreshold: toInt(numbers.alertThreshold),
+        alertThreshold: weighed ? parseKg(numbers.alertThreshold) ?? -1 : toInt(numbers.alertThreshold),
+        packs: weighed
+          ? []
+          : packRows.map((r) => ({ id: r.id, label: r.label.trim(), size: toInt(r.size), price: toInt(r.price), barcode: r.barcode.trim() === '' ? null : r.barcode.trim() })),
       },
       existing?.id ?? null,
     );
@@ -72,6 +107,8 @@ export function ProductFormScreen() {
       // Arrivé depuis un scan inconnu à la caisse : retour à la caisse avec le produit au panier.
       setCart((c) => addProduct(c, result.product));
       navigate('/caisse');
+    } else if (source) {
+      navigate(`/produits/${result.product.id}`);
     } else {
       navigate('/produits');
     }
@@ -89,6 +126,38 @@ export function ProductFormScreen() {
         <Field label="Nom" error={errors.name}>
           <input className="input" value={draft.name} onChange={(e) => set('name', e.target.value)} />
         </Field>
+        <Field label="Nom du groupe" hint="Ex. Eau AWA — laisser vide si un seul format">
+          <input className="input" value={draft.groupName} onChange={(e) => set('groupName', e.target.value)} />
+        </Field>
+        <Field label="Format" error={errors.variantLabel} hint="Ex. 1,5 L">
+          <input className="input" value={draft.variantLabel} onChange={(e) => set('variantLabel', e.target.value)} />
+        </Field>
+        {existing?.groupName && (
+          <div className="field">
+            {groupMates.length > 0 && (
+              <div className="chips">
+                {groupMates.map((p) => (
+                  <Link key={p.id} to={`/produits/${p.id}`} className="chip">{p.variantLabel || p.name}</Link>
+                ))}
+              </div>
+            )}
+            <div>
+              <Button onClick={() => navigate(`/produits/nouveau?format=${existing.id}`)}>Ajouter un format</Button>
+            </div>
+          </div>
+        )}
+        <label className="check-label">
+          <input
+            type="checkbox"
+            checked={weighed}
+            onChange={(e) => {
+              set('unit', e.target.checked ? 'kg' : 'piece');
+              setErrors((x) => ({ ...x, unit: undefined }));
+            }}
+          />
+          Vendu au poids (prix au kg)
+        </label>
+        {errors.unit && <span className="field-error" role="alert">{errors.unit}</span>}
         <Field label="Catégorie" error={errors.categoryId}>
           <select className="input" value={draft.categoryId} onChange={(e) => set('categoryId', e.target.value)}>
             <option value="">Choisir…</option>
@@ -98,16 +167,36 @@ export function ProductFormScreen() {
           </select>
         </Field>
         <div className="grid-2">
-          <Field label="Prix de vente" error={errors.salePrice} hint={db.settings.currencySymbol}>
+          <Field label={weighed ? 'Prix de vente (par kg)' : 'Prix de vente'} error={errors.salePrice} hint={db.settings.currencySymbol}>
             <input className="input" inputMode="numeric" value={numbers.salePrice} onChange={(e) => setNumbers((n) => ({ ...n, salePrice: e.target.value }))} />
           </Field>
-          <Field label="Prix d’achat" error={errors.costPrice} hint="Mis à jour à chaque livraison">
+          <Field label={weighed ? 'Prix d’achat (par kg)' : 'Prix d’achat'} error={errors.costPrice} hint="Mis à jour à chaque livraison">
             <input className="input" inputMode="numeric" value={numbers.costPrice} onChange={(e) => setNumbers((n) => ({ ...n, costPrice: e.target.value }))} />
           </Field>
-          <Field label="Seuil d’alerte" error={errors.alertThreshold} hint="« À commander » à partir de ce stock">
+          <Field label={weighed ? 'Seuil d’alerte (kg)' : 'Seuil d’alerte'} error={errors.alertThreshold} hint="« À commander » à partir de ce stock">
             <input className="input" inputMode="numeric" value={numbers.alertThreshold} onChange={(e) => setNumbers((n) => ({ ...n, alertThreshold: e.target.value }))} />
           </Field>
         </div>
+        {!weighed && (
+          <div className="field">
+            <span className="field-label">Paquets</span>
+            {packRows.map((r, i) => (
+              <div key={r.id} className="pack-row">
+                <input className="input" aria-label={`Libellé du paquet ${i + 1}`} placeholder="Libellé" value={r.label} onChange={(e) => setPack(r.id, { label: e.target.value })} />
+                <input className="input" inputMode="numeric" aria-label={`Unités du paquet ${i + 1}`} placeholder="Unités" value={r.size} onChange={(e) => setPack(r.id, { size: e.target.value })} />
+                <input className="input" inputMode="numeric" aria-label={`Prix du paquet ${i + 1}`} placeholder="Prix" value={r.price} onChange={(e) => setPack(r.id, { price: e.target.value })} />
+                <input className="input" aria-label={`Code-barres du paquet ${i + 1}`} placeholder="Code-barres (facultatif)" value={r.barcode} onChange={(e) => setPack(r.id, { barcode: e.target.value })} />
+                <button type="button" className="btn btn-ghost btn-md" aria-label={`Retirer le paquet ${i + 1}`} onClick={() => setPackRows((rows) => rows.filter((x) => x.id !== r.id))}>
+                  <X size={16} />
+                </button>
+              </div>
+            ))}
+            <div>
+              <Button onClick={() => setPackRows((rows) => [...rows, { id: newId(), label: '', size: '', price: '', barcode: '' }])}>Ajouter un paquet</Button>
+            </div>
+            {errors.packs && <span className="field-error" role="alert">{errors.packs}</span>}
+          </div>
+        )}
         <div className="field">
           <span className="field-label">Codes-barres</span>
           <div className="chips">

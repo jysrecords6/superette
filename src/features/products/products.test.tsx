@@ -57,3 +57,47 @@ test('produit créé depuis un scan inconnu : retour à la caisse avec le produi
   const cart = await screen.findByRole('region', { name: 'Panier' });
   expect(within(cart).getByRole('button', { name: /Fanta/ })).toBeInTheDocument();
 });
+
+test('ajouter un format depuis une fiche du groupe', async () => {
+  const db = makeTestDb();
+  db.products[0] = { ...db.products[0], groupName: 'Coca-Cola', variantLabel: '33 cl' };
+  const { user, store } = await renderApp({ db, as: 'manager', path: '/produits/coca' });
+  await user.click(screen.getByRole('button', { name: 'Ajouter un format' }));
+  expect(screen.getByLabelText('Nom du groupe')).toHaveValue('Coca-Cola');
+  await user.clear(screen.getByLabelText('Nom'));
+  await user.type(screen.getByLabelText('Nom'), 'Coca-Cola 1,5 L');
+  await user.type(screen.getByLabelText('Format'), '1,5 L');
+  await user.type(screen.getByLabelText('Prix de vente'), '1000');
+  await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+  expect(store.get().products.find((p) => p.name === 'Coca-Cola 1,5 L')).toMatchObject({ groupName: 'Coca-Cola', variantLabel: '1,5 L', categoryId: 'cat-boissons' });
+});
+
+test('ajouter un paquet', async () => {
+  const { user, store } = await renderApp({ as: 'manager', path: '/produits/coca' });
+  await user.click(screen.getByRole('button', { name: 'Ajouter un paquet' }));
+  await user.type(screen.getByLabelText('Libellé du paquet 1'), 'Pack de 6');
+  await user.type(screen.getByLabelText('Unités du paquet 1'), '6');
+  await user.type(screen.getByLabelText('Prix du paquet 1'), '2200');
+  await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+  expect(store.get().products.find((p) => p.id === 'coca')!.packs).toEqual([expect.objectContaining({ label: 'Pack de 6', size: 6, price: 2200, barcode: null })]);
+});
+
+test('vendu au poids : seuil en kg', async () => {
+  const { user, store } = await renderApp({ as: 'manager', path: '/produits/nouveau' });
+  await user.type(screen.getByLabelText('Nom'), 'Oignons');
+  await user.selectOptions(screen.getByLabelText('Catégorie'), 'cat-epicerie');
+  await user.click(screen.getByLabelText('Vendu au poids (prix au kg)'));
+  await user.type(screen.getByLabelText('Prix de vente (par kg)'), '600');
+  await user.clear(screen.getByLabelText('Seuil d’alerte (kg)'));
+  await user.type(screen.getByLabelText('Seuil d’alerte (kg)'), '2,5');
+  expect(screen.queryByRole('button', { name: 'Ajouter un paquet' })).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+  expect(store.get().products.find((p) => p.name === 'Oignons')).toMatchObject({ unit: 'kg', salePrice: 600, alertThreshold: 2500 });
+});
+
+test('passage au poids refusé si le produit a déjà du stock', async () => {
+  const { user } = await renderApp({ as: 'manager', path: '/produits/coca' });
+  await user.click(screen.getByLabelText('Vendu au poids (prix au kg)'));
+  await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+  expect(screen.getByText('Impossible de passer au poids : ce produit a déjà du stock ou des ventes')).toBeInTheDocument();
+});
