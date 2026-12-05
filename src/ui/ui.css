@@ -55,7 +55,7 @@
 
 .amount-display { display: block; text-align: center; font-size: 36px; font-weight: 700; padding: 8px 0; }
 
-.tabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--border); scrollbar-width: none; }
+.tabs { flex-shrink: 0; display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--border); scrollbar-width: none; }
 .tab {
   flex: none; padding: 12px 14px; border: none; background: none; font-weight: 600; color: var(--muted);
   border-bottom: 2px solid transparent; cursor: pointer;
@@ -85,7 +85,7 @@
   border: none; border-bottom: 1px solid var(--border); background: none; text-align: left; cursor: pointer;
 }
 .list-row:last-child { border-bottom: none; }
-.list-row-main { flex: 1; min-width: 0; }
+.list-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .list-row-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .list-row-sub { font-size: 13px; color: var(--muted); }
 .tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--surface-2); }

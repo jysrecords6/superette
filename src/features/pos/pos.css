@@ -1,8 +1,9 @@
 .pos { display: grid; grid-template-columns: minmax(0, 1fr) 380px; height: 100%; }
 .pos-catalog { display: flex; flex-direction: column; gap: 12px; padding: 16px; min-height: 0; overflow: hidden; }
 .pos-search { display: flex; gap: 8px; }
+.pos-search > .btn { flex-shrink: 0; }
 .search-box {
-  flex: 1; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 4px 0 12px;
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 4px 0 12px;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
 }
 .search-box input { flex: 1; min-width: 0; min-height: 46px; border: none; outline: none; background: none; }
@@ -18,7 +19,7 @@
 }
 .tile::before { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0) 70%); }
 .tile > * { position: relative; }
-.tile-name { font-weight: 700; line-height: 1.2; }
+.tile-name { font-weight: 700; line-height: 1.2; padding-right: 52px; }
 .tile-price { font-size: 13px; opacity: 0.92; }
 .tile-badge {
   position: absolute; top: 8px; right: 8px; padding: 2px 6px; border-radius: 999px;
@@ -47,7 +48,7 @@
   .pos { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
   .pos > .cart { display: none; }
   .pos-catalog { padding: 12px; }
-  .pos-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+  .pos-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .pos-cartbar { display: flex; padding: 8px 12px; background: var(--surface); border-top: 1px solid var(--border); }
   .session-card { margin: 16px; }
 }
