@@ -75,3 +75,15 @@ test('vente libre et panier en attente', async () => {
   await user.click(screen.getByRole('button', { name: /^Panier 1/ }));
   expect(within(cart()).getByRole('button', { name: /Sachet de glace/ })).toBeInTheDocument();
 });
+
+test('boîte de quantité : la première touche remplace la valeur, les suivantes s’ajoutent', async () => {
+  const { user } = await renderApp({ db: dbWithOpenSession(), as: 'cashier', path: '/caisse' });
+  await user.click(within(products()).getByRole('button', { name: /Coca-Cola 33 cl/ }));
+  await user.click(within(cart()).getByRole('button', { name: /Coca-Cola 33 cl/ }));
+  const dialog = screen.getByRole('dialog', { name: 'Coca-Cola 33 cl' });
+  expect(within(dialog).getByLabelText('Quantité')).toHaveTextContent('1');
+  await user.click(within(dialog).getByRole('button', { name: '3' }));
+  expect(within(dialog).getByLabelText('Quantité')).toHaveTextContent(/^3$/);
+  await user.click(within(dialog).getByRole('button', { name: '2' }));
+  expect(within(dialog).getByLabelText('Quantité')).toHaveTextContent(/^32$/);
+});

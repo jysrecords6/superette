@@ -13,6 +13,7 @@ interface Props {
 
 export function QtyDialog({ line, onSave, onRemove, onClose }: Props) {
   const [value, setValue] = useState(String(line.qty));
+  const [fresh, setFresh] = useState(true);
   const qty = Number(value);
   const valid = value !== '' && Number.isInteger(qty) && qty > 0;
   return (
@@ -27,7 +28,14 @@ export function QtyDialog({ line, onSave, onRemove, onClose }: Props) {
       }
     >
       <output className="amount-display" aria-label="Quantité">{value || '0'}</output>
-      <Numpad value={value} onChange={setValue} maxLength={4} />
+      <Numpad
+        value={fresh ? '' : value}
+        onChange={(v) => {
+          setFresh(false);
+          setValue(v);
+        }}
+        maxLength={4}
+      />
     </Modal>
   );
 }
