@@ -6,6 +6,8 @@ import { RequirePermission } from './RequirePermission';
 import { SalesScreen } from '../features/sales/SalesScreen';
 import { SaleDetailScreen } from '../features/sales/SaleDetailScreen';
 import { CloseSessionScreen } from '../features/cash-session/CloseSessionScreen';
+import { ProductsScreen } from '../features/products/ProductsScreen';
+import { ProductFormScreen } from '../features/products/ProductFormScreen';
 
 export function AppRoutes() {
   return (
@@ -17,6 +19,9 @@ export function AppRoutes() {
         <Route path="caisse/cloture" element={<CloseSessionScreen />} />
         <Route path="ventes" element={<RequirePermission action="sales.view"><SalesScreen /></RequirePermission>} />
         <Route path="ventes/:id" element={<RequirePermission action="sales.view"><SaleDetailScreen /></RequirePermission>} />
+        <Route path="produits" element={<RequirePermission action="products.edit"><ProductsScreen /></RequirePermission>} />
+        <Route path="produits/nouveau" element={<RequirePermission action="products.edit"><ProductFormScreen /></RequirePermission>} />
+        <Route path="produits/:id" element={<RequirePermission action="products.edit"><ProductFormScreen /></RequirePermission>} />
         {/* routes des écrans */}
         <Route path="*" element={<p className="empty">Page introuvable</p>} />
       </Route>
