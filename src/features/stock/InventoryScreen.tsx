@@ -1,5 +1,5 @@
 import { Minus, Plus, ScanLine } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../app/AuthContext';
 import { applyInventory, saveInventoryDraft } from '../../data/actions';
@@ -22,6 +22,7 @@ export function InventoryScreen() {
   const toast = useToast();
   const navigate = useNavigate();
   const [counts, setCounts] = useState<Record<Id, number>>(() => db.inventoryDraft ?? {});
+  const [base, setBase] = useState<Record<Id, number>>(() => db.inventoryBase ?? {});
   const [selected, setSelected] = useState<Id | null>(null);
   const [query, setQuery] = useState('');
 
@@ -29,13 +30,32 @@ export function InventoryScreen() {
   const current = selected ? db.products.find((p) => p.id === selected) ?? null : null;
   const counted = Object.keys(counts).length;
 
-  const setCount = (id: Id, v: string) =>
+  // Sauvegarde automatique du brouillon à chaque changement de comptage.
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    saveInventoryDraft(store, counts, base);
+  }, [counts, base, store]);
+
+  const setCount = (id: Id, v: string) => {
     setCounts((c) => {
       const next = { ...c };
       if (v === '') delete next[id];
       else next[id] = Number(v);
       return next;
     });
+    // Stock système relevé à la première saisie du produit : sert de référence à la validation.
+    setBase((b) => {
+      if (v === '') {
+        const { [id]: _removed, ...rest } = b;
+        return rest;
+      }
+      return id in b ? b : { ...b, [id]: stockOf(levels, id) };
+    });
+  };
 
   const scan = async () => {
     const code = await scanner.scan();
@@ -56,7 +76,7 @@ export function InventoryScreen() {
         <div className="toolbar">
           <Button
             onClick={() => {
-              saveInventoryDraft(store, counts);
+              saveInventoryDraft(store, counts, base);
               toast.show('Brouillon enregistré');
             }}
           >
@@ -66,7 +86,7 @@ export function InventoryScreen() {
             variant="primary"
             disabled={counted === 0}
             onClick={() => {
-              saveInventoryDraft(store, counts);
+              saveInventoryDraft(store, counts, base);
               const n = applyInventory(store, { employeeId: employee!.id });
               toast.show(`${n} ajustement(s) enregistré(s)`);
               navigate('/stock');

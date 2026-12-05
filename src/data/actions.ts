@@ -124,8 +124,12 @@ export function adjustStock(
   store.update((d) => ({ ...d, movements: [...d.movements, movement] }));
 }
 
-export function saveInventoryDraft(store: Store, counts: Record<Id, number> | null): void {
-  store.update((d) => ({ ...d, inventoryDraft: counts }));
+export function saveInventoryDraft(
+  store: Store,
+  counts: Record<Id, number> | null,
+  base: Record<Id, number> | null = null,
+): void {
+  store.update((d) => ({ ...d, inventoryDraft: counts, inventoryBase: counts ? base : null }));
 }
 
 export function applyInventory(store: Store, i: { employeeId: Id; now?: string }): number {
@@ -133,11 +137,12 @@ export function applyInventory(store: Store, i: { employeeId: Id; now?: string }
   const movements = buildInventoryMovements(
     db.inventoryDraft ?? {},
     stockLevels(db.movements),
+    db.inventoryBase ?? {},
     i.employeeId,
     i.now ?? nowIso(),
     newId,
   );
-  store.update((d) => ({ ...d, movements: [...d.movements, ...movements], inventoryDraft: null }));
+  store.update((d) => ({ ...d, movements: [...d.movements, ...movements], inventoryDraft: null, inventoryBase: null }));
   return movements.length;
 }
 

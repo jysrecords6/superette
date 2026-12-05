@@ -173,4 +173,6 @@ export interface Db {
   movements: StockMovement[];
   heldCarts: HeldCart[];
   inventoryDraft: Record<Id, number> | null;
+  /** Stock système de chaque produit au moment où il a été compté (absent dans les anciens brouillons). */
+  inventoryBase?: Record<Id, number> | null;
 }

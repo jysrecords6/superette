@@ -100,6 +100,16 @@ test('ajustement et inventaire', () => {
   expect(store.get().inventoryDraft).toBeNull();
 });
 
+test('inventaire : une vente faite après le comptage n’est pas annulée', () => {
+  openCashSession(store, { employeeId: 'emp-caissier', openingFloat: 0 });
+  saveInventoryDraft(store, { coca: 10 }, { coca: 10 });
+  sell(store, 'coca', 2);
+  expect(level(store.get(), 'coca')).toBe(8);
+  expect(applyInventory(store, { employeeId: 'emp-gerante' })).toBe(0);
+  expect(level(store.get(), 'coca')).toBe(8);
+  expect(store.get().inventoryBase).toBeNull();
+});
+
 test('paniers en attente', () => {
   const cart = addProduct(emptyCart, product(store, 'coca'));
   expect(() => holdCart(store, emptyCart, '')).toThrow('Panier vide');
