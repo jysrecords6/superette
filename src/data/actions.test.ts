@@ -128,3 +128,30 @@ test('annulation d’une vente : seules ses lignes sont remises en stock', () =>
   voidSale(store, { saleId: first.sale.id, reason: 'Erreur', employeeId: 'emp-gerante' });
   expect(level(store.get(), 'coca')).toBe(7);
 });
+
+test('employés : une écriture concurrente pendant le hachage du PIN n’est pas perdue', async () => {
+  const pending = saveEmployee(store, { name: 'Moussa', role: 'cashier', pin: '4321', active: true }, 'emp-caissier');
+  store.update((d) => ({
+    ...d,
+    employees: [...d.employees, { id: 'emp-new', name: 'Awa', role: 'cashier', pinHash: 'y', active: true, createdAt: '2026-12-01T08:00:00.000Z' }],
+  }));
+  const saved = await pending;
+  const employees = store.get().employees;
+  expect(employees.find((e) => e.id === 'emp-new')?.name).toBe('Awa');
+  expect(employees.find((e) => e.id === 'emp-caissier')?.pinHash).toBe(saved.pinHash);
+  expect(employees).toHaveLength(3);
+});
+
+test('employés : la règle « une gérante active » vérifie l’état frais après l’attente', async () => {
+  store.update((d) => ({
+    ...d,
+    employees: [...d.employees, { id: 'emp-g2', name: 'Fatou', role: 'manager', pinHash: 'x', active: true, createdAt: '2026-12-01T08:00:00.000Z' }],
+  }));
+  const pending = saveEmployee(store, { name: 'Aïcha', role: 'manager', pin: '1234', active: false }, 'emp-gerante');
+  store.update((d) => ({
+    ...d,
+    employees: d.employees.map((e) => (e.id === 'emp-g2' ? { ...e, active: false } : e)),
+  }));
+  await expect(pending).rejects.toThrow('Il faut au moins une gérante active');
+  expect(store.get().employees.find((e) => e.id === 'emp-gerante')?.active).toBe(true);
+});

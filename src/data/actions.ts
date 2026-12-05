@@ -225,15 +225,21 @@ export async function saveEmployee(
     throw new Error('Le PIN doit contenir 4 chiffres');
   }
   const employeeId = existing?.id ?? newId();
+  const pinHash = i.pin !== '' ? await hashPin(employeeId, i.pin) : undefined;
+  // Relire l'état après l'attente : une écriture concurrente ne doit pas être perdue.
+  const fresh = store.get();
+  const current = fresh.employees.find((e) => e.id === employeeId);
   const employee: Employee = {
     id: employeeId,
     name,
     role: i.role,
-    pinHash: i.pin !== '' ? await hashPin(employeeId, i.pin) : (existing as Employee).pinHash,
+    pinHash: pinHash ?? (current ?? (existing as Employee)).pinHash,
     active: i.active,
     createdAt: existing?.createdAt ?? now,
   };
-  const after = existing ? db.employees.map((e) => (e.id === employeeId ? employee : e)) : [...db.employees, employee];
+  const after = current
+    ? fresh.employees.map((e) => (e.id === employeeId ? employee : e))
+    : [...fresh.employees, employee];
   if (!after.some((e) => e.active && e.role === 'manager')) throw new Error('Il faut au moins une gérante active');
   store.update((d) => ({ ...d, employees: after }));
   return employee;
