@@ -1,4 +1,7 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
+import { openCashSession } from '../../data/actions';
+import { createStore } from '../../data/store';
+import { makeTestDb } from '../../data/testDb';
 import { renderApp } from '../../test/renderApp';
 
 test('création d’un produit avec validation', async () => {
@@ -41,4 +44,16 @@ test('modifier un produit existant', async () => {
 test('le caissier n’a pas accès aux produits', async () => {
   await renderApp({ as: 'cashier', path: '/produits' });
   expect(screen.getByRole('heading', { name: 'Caisse fermée' })).toBeInTheDocument();
+});
+
+test('produit créé depuis un scan inconnu : retour à la caisse avec le produit au panier', async () => {
+  const s = createStore(makeTestDb());
+  openCashSession(s, { employeeId: 'emp-gerante', openingFloat: 0 });
+  const { user } = await renderApp({ db: s.get(), as: 'manager', path: '/produits/nouveau?code=777' });
+  await user.type(screen.getByRole('textbox', { name: 'Nom' }), 'Fanta');
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Catégorie' }), 'Boissons');
+  await user.type(screen.getByRole('textbox', { name: 'Prix de vente' }), '400');
+  await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+  const cart = await screen.findByRole('region', { name: 'Panier' });
+  expect(within(cart).getByRole('button', { name: /Fanta/ })).toBeInTheDocument();
 });

@@ -1,9 +1,11 @@
 import { ScanLine, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { usePosCart } from '../../app/PosCartContext';
 import { saveProduct } from '../../data/actions';
 import { useDb, useStore } from '../../data/StoreContext';
 import { useDevices } from '../../devices/DevicesProvider';
+import { addProduct } from '../../domain/cart';
 import { draftFromProduct, emptyProductDraft, type ProductDraft, type ProductErrors } from '../../domain/product';
 import { Button } from '../../ui/Button';
 import { Field, toInt } from '../../ui/Field';
@@ -18,6 +20,7 @@ export function ProductFormScreen() {
   const store = useStore();
   const navigate = useNavigate();
   const toast = useToast();
+  const { setCart } = usePosCart();
   const { scanner } = useDevices();
   const existing = id ? db.products.find((p) => p.id === id) : undefined;
   const prefilledCode = params.get('code');
@@ -65,7 +68,13 @@ export function ProductFormScreen() {
       return;
     }
     toast.show('Produit enregistré');
-    navigate('/produits');
+    if (prefilledCode && !existing) {
+      // Arrivé depuis un scan inconnu à la caisse : retour à la caisse avec le produit au panier.
+      setCart((c) => addProduct(c, result.product));
+      navigate('/caisse');
+    } else {
+      navigate('/produits');
+    }
   };
 
   return (
