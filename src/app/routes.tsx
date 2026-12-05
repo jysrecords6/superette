@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './AppShell';
 import { PlusScreen } from './PlusScreen';
+import { PosScreen } from '../features/pos/PosScreen';
 
 export function AppRoutes() {
   return (
@@ -8,6 +9,7 @@ export function AppRoutes() {
       <Route element={<AppShell />}>
         <Route index element={<Navigate to="/caisse" replace />} />
         <Route path="plus" element={<PlusScreen />} />
+        <Route path="caisse" element={<PosScreen />} />
         {/* routes des écrans */}
         <Route path="*" element={<p className="empty">Page introuvable</p>} />
       </Route>
