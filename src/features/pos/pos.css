@@ -12,12 +12,12 @@
   overflow-y: auto; align-content: start; padding-bottom: 16px;
 }
 .tile {
-  position: relative; aspect-ratio: 1 / 0.82; overflow: hidden; display: flex; flex-direction: column;
+  position: relative; aspect-ratio: 1 / 0.82; overflow: visible; display: flex; flex-direction: column;
   justify-content: flex-end; align-items: flex-start; gap: 2px; padding: 12px; border: none;
   border-radius: var(--radius); color: #fff; text-align: left; cursor: pointer;
   background-size: cover; background-position: center;
 }
-.tile::before { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0) 70%); }
+.tile::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(to top, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0) 70%); }
 .tile > * { position: relative; }
 .tile-name { font-weight: 700; line-height: 1.2; padding-right: 52px; }
 .tile-price { font-size: 13px; opacity: 0.92; }
