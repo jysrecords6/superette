@@ -1,0 +1,53 @@
+import { screen } from '@testing-library/react';
+import { closeCashSession, openCashSession, recordSale } from '../../data/actions';
+import { createStore } from '../../data/store';
+import { makeTestDb } from '../../data/testDb';
+import { addProduct, emptyCart } from '../../domain/cart';
+import { cashPayment, mobilePayment } from '../../domain/payment';
+import { renderApp } from '../../test/renderApp';
+
+function storeWithSales() {
+  const s = createStore(makeTestDb());
+  openCashSession(s, { employeeId: 'emp-caissier', openingFloat: 10000 });
+  const coca = s.get().products.find((p) => p.id === 'coca')!;
+  const riz = s.get().products.find((p) => p.id === 'riz')!;
+  recordSale(s, { cart: addProduct(addProduct(emptyCart, coca), coca), payments: [cashPayment(800, 1000)!], employeeId: 'emp-caissier' });
+  recordSale(s, { cart: addProduct(emptyCart, riz), payments: [mobilePayment('wave', 900, 900, '')!], employeeId: 'emp-caissier' });
+  return s;
+}
+
+// « Ventes » et « Chiffre d’affaires » apparaissent aussi dans le menu, les titres et le tableau : on garde l'élément situé dans une tuile.
+const kpi = (label: string) =>
+  screen.getAllByText(label).map((e) => e.closest('.kpi')).find((e): e is HTMLElement => e instanceof HTMLElement)!;
+
+test('chiffres clés du jour, répartition et top produits', async () => {
+  await renderApp({ db: storeWithSales().get(), as: 'manager', path: '/rapports' });
+  expect(kpi('Chiffre d’affaires')).toHaveTextContent('1 700 F');
+  expect(kpi('Ventes')).toHaveTextContent('2');
+  expect(kpi('Panier moyen')).toHaveTextContent('850 F');
+  expect(kpi('Marge brute')).toHaveTextContent('400 F');
+  expect(screen.getByRole('region', { name: 'Par mode de paiement' })).toHaveTextContent('Espèces');
+  expect(screen.getByRole('region', { name: 'Par mode de paiement' })).toHaveTextContent('Wave');
+  const top = screen.getAllByRole('row');
+  expect(top[1]).toHaveTextContent('Riz parfumé 1 kg');
+  expect(top[2]).toHaveTextContent('Coca-Cola 33 cl');
+});
+
+test('tiroir-caisse en cours', async () => {
+  const { user } = await renderApp({ db: storeWithSales().get(), as: 'manager', path: '/rapports' });
+  await user.click(screen.getByRole('button', { name: 'Tiroir-caisse' }));
+  expect(screen.getByText('Espèces attendues').parentElement).toHaveTextContent('10 800 F');
+});
+
+test('historique des clôtures avec écart', async () => {
+  const s = storeWithSales();
+  closeCashSession(s, { employeeId: 'emp-gerante', countedCash: 10300 });
+  const { user } = await renderApp({ db: s.get(), as: 'manager', path: '/rapports' });
+  await user.click(screen.getByRole('button', { name: 'Clôtures' }));
+  expect(screen.getByText('Écart -500 F')).toBeInTheDocument();
+});
+
+test('le caissier n’a pas accès aux rapports', async () => {
+  await renderApp({ db: storeWithSales().get(), as: 'cashier', path: '/rapports' });
+  expect(screen.queryByRole('heading', { name: 'Rapports' })).not.toBeInTheDocument();
+});
