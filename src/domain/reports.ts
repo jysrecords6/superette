@@ -1,3 +1,4 @@
+import { stockUnitsOf } from './units';
 import type { Payment, Sale, SaleLine } from './types';
 
 export type Period = '1D' | '1W' | '1M' | '3M' | '1Y';
@@ -76,6 +77,7 @@ export function variation(current: number, previous: number): number | null {
 export interface TopProduct {
   key: string;
   label: string;
+  /** Unités de stock (grammes pour un produit au poids). */
   qty: number;
   revenue: number;
 }
@@ -87,7 +89,7 @@ export function topProducts(d: ReportData, r: Range, limit = 10): TopProduct[] {
     if (!ids.has(l.saleId)) continue;
     const key = l.productId ?? `libre:${l.label}`;
     const t = byKey.get(key) ?? { key, label: l.label, qty: 0, revenue: 0 };
-    t.qty += l.qty;
+    t.qty += l.qty * stockUnitsOf(l);
     t.revenue += l.qty * l.unitPrice;
     byKey.set(key, t);
   }

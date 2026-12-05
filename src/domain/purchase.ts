@@ -4,6 +4,8 @@ export interface PurchaseLineDraft {
   productId: Id;
   qty: number;
   unitCost: number;
+  /** Diviseur du coût : 1000 pour un produit au poids (quantité en grammes, coût au kg). */
+  scale?: number;
 }
 
 export function purchaseLineError(l: PurchaseLineDraft): string | null {
@@ -12,8 +14,10 @@ export function purchaseLineError(l: PurchaseLineDraft): string | null {
   return null;
 }
 
+export const purchaseLineTotal = (l: PurchaseLineDraft): number => Math.round((l.qty * l.unitCost) / (l.scale ?? 1));
+
 export function purchaseTotal(lines: PurchaseLineDraft[]): number {
-  return lines.reduce((sum, l) => sum + l.qty * l.unitCost, 0);
+  return lines.reduce((sum, l) => sum + purchaseLineTotal(l), 0);
 }
 
 export interface PurchaseInput {

@@ -77,3 +77,16 @@ test('série horaire pour 1 jour, journalière sinon', () => {
   expect(week[5]).toEqual({ label: '04/12', gross: 1000 });
   expect(week[6]).toEqual({ label: '05/12', gross: 2100 });
 });
+
+test('top produits : quantités en unités de stock', () => {
+  const d: ReportData = {
+    sales: [sale('a', at(5, 9), 3000), sale('b', at(5, 10), 400)],
+    saleLines: [
+      { ...line('a', 'coca', 'Coca', 2, 1500, 1000), stockUnits: 6 },
+      line('b', 'coca', 'Coca', 1, 400, 300),
+    ],
+    payments: [],
+  };
+  const { current } = periodRanges('1W', now);
+  expect(topProducts(d, current)[0].qty).toBe(13);
+});

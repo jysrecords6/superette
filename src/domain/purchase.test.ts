@@ -1,4 +1,4 @@
-import { buildPurchase, purchaseLineError, purchaseTotal } from './purchase';
+import { buildPurchase, purchaseLineError, purchaseLineTotal, purchaseTotal } from './purchase';
 
 let n = 0;
 const newId = () => `id-${++n}`;
@@ -26,4 +26,10 @@ test('refus sans fournisseur, sans ligne ou avec une ligne invalide', () => {
   expect(() => buildPurchase({ ...base, supplierId: '', lines: [{ productId: 'a', qty: 1, unitCost: 1 }] })).toThrow('Fournisseur obligatoire');
   expect(() => buildPurchase({ ...base, lines: [] })).toThrow('Aucune ligne');
   expect(() => buildPurchase({ ...base, lines: [{ productId: 'a', qty: -1, unitCost: 1 }] })).toThrow('Quantité invalide');
+});
+
+test('ligne au poids : quantité en grammes, prix au kg, total arrondi', () => {
+  const l = { productId: 'oig', qty: 25_000, unitCost: 450, scale: 1000 };
+  expect(purchaseLineTotal(l)).toBe(11_250);
+  expect(purchaseTotal([l, { productId: 'coca', qty: 24, unitCost: 300 }])).toBe(11_250 + 7_200);
 });
