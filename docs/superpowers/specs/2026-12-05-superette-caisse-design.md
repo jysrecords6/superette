@@ -71,14 +71,14 @@ Mise en page de référence : captures dans `docs/references/`. On reprend l'org
 ### 4.3 Paiement (réf. image 2)
 
 - Montant total en très grand.
-- **Espèces** : montants rapides calculés (montant exact, puis arrondis supérieurs aux coupures courantes ; ex. 12 500 → `12 500` · `15 000` · `20 000` · `Autre`). Affichage en grand de la **monnaie à rendre**.
+- **Espèces** : montants rapides calculés (montant exact, puis le multiple supérieur suivant de 1 000, de 5 000 et de 10 000 ; ex. 12 500 → `12 500` · `13 000` · `15 000` · `20 000` · `Autre`). Affichage en grand de la **monnaie à rendre**.
 - **Mobile Money** : Orange Money, Wave, MTN MoMo (liste modifiable dans Réglages) ; champ facultatif « Référence de transaction ».
 - **Partager le paiement** : plusieurs paiements sur une même vente (ex. 5 000 espèces + 7 500 Wave) ; le bouton de validation n'est actif que quand le total est couvert.
 - Validation → vente enregistrée → ticket imprimé automatiquement (désactivable) → écran « Vente terminée » avec « Réimprimer » et « Nouvelle vente ».
 
 ### 4.4 Ventes (historique)
 
-Liste des ventes (filtre par jour, employé, mode de paiement) ; détail d'une vente ; **Réimprimer** ; **Annuler la vente** (gérante, motif obligatoire) → crée une vente d'annulation et remet les articles en stock.
+Liste des ventes (filtre par jour, employé, mode de paiement) ; détail d'une vente ; **Réimprimer** ; **Annuler la vente** (gérante, motif obligatoire) → la vente passe au statut « annulée » (motif, auteur, date) et des mouvements de stock de type `void` remettent les articles en stock.
 
 ### 4.5 Produits
 
