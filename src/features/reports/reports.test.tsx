@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react';
 import { closeCashSession, openCashSession, recordSale } from '../../data/actions';
 import { createStore } from '../../data/store';
 import { makeTestDb } from '../../data/testDb';
-import { addProduct, emptyCart } from '../../domain/cart';
+import { addProduct, addWeight, emptyCart } from '../../domain/cart';
 import { cashPayment, mobilePayment } from '../../domain/payment';
 import { renderApp } from '../../test/renderApp';
 
@@ -50,4 +50,19 @@ test('historique des clôtures avec écart', async () => {
 test('le caissier n’a pas accès aux rapports', async () => {
   await renderApp({ db: storeWithSales().get(), as: 'cashier', path: '/rapports' });
   expect(screen.queryByRole('heading', { name: 'Rapports' })).not.toBeInTheDocument();
+});
+
+test('meilleures ventes : quantité au poids en kg', async () => {
+  const s = createStore(makeTestDb());
+  const t = '2026-01-01T00:00:00.000Z';
+  s.update((d) => ({
+    ...d,
+    products: [...d.products, { id: 'oig', name: 'Oignons', categoryId: 'cat-epicerie', salePrice: 600, costPrice: 450, alertThreshold: 5000, unit: 'kg', favorite: false, photo: null, active: true, barcodes: ['700'], createdAt: t, updatedAt: t }],
+  }));
+  openCashSession(s, { employeeId: 'emp-caissier', openingFloat: 10000 });
+  const oig = s.get().products.find((p) => p.id === 'oig')!;
+  recordSale(s, { cart: addWeight(emptyCart, oig, 750), payments: [cashPayment(450, 500)!], employeeId: 'emp-caissier' });
+  await renderApp({ db: s.get(), as: 'manager', path: '/rapports' });
+  const row = screen.getAllByRole('row').find((r) => r.textContent?.includes('Oignons'))!;
+  expect(row.querySelector('td.num')).toHaveTextContent(/^0,75 kg$/);
 });

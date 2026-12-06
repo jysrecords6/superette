@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { methodLabel } from '../../data/labels';
 import { useDb } from '../../data/StoreContext';
 import { formatMoney } from '../../domain/money';
+import { formatStock } from '../../domain/units';
 import { PERIODS, periodRanges, salesSeries, summarize, topProducts, variation, type Period } from '../../domain/reports';
 import { KpiTile } from '../../ui/KpiTile';
 import { Tabs } from '../../ui/Tabs';
@@ -67,7 +68,7 @@ export function SalesReport() {
             {data.top.map((t) => (
               <tr key={t.key}>
                 <td>{t.label}</td>
-                <td className="num">{t.qty}</td>
+                <td className="num">{formatStock(db.products.find((p) => p.id === t.key) ?? {}, t.qty)}</td>
                 <td className="num">{money(t.revenue)}</td>
               </tr>
             ))}

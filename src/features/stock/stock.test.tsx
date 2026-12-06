@@ -1,6 +1,22 @@
 import { screen, within } from '@testing-library/react';
+import { makeTestDb } from '../../data/testDb';
 import { stockLevels, stockOf } from '../../domain/stock';
 import { renderApp } from '../../test/renderApp';
+
+const t = '2026-01-01T00:00:00.000Z';
+function dbWithOnions(stock = 0) {
+  const db = makeTestDb();
+  return {
+    ...db,
+    products: [
+      ...db.products,
+      { id: 'oig', name: 'Oignons', categoryId: 'cat-epicerie', salePrice: 600, costPrice: 450, alertThreshold: 5000, unit: 'kg' as const, favorite: false, photo: null, active: true, barcodes: ['700'], createdAt: t, updatedAt: t },
+    ],
+    movements: stock
+      ? [...db.movements, { id: 'm-oig', productId: 'oig', qty: stock, type: 'adjustment' as const, refId: null, reason: null, employeeId: 'emp-gerante', createdAt: t }]
+      : db.movements,
+  };
+}
 
 test('liste et filtre « À commander »', async () => {
   const { user } = await renderApp({ as: 'manager', path: '/stock' });
@@ -64,4 +80,34 @@ test('inventaire : une vente entre comptage et validation reste décomptée', as
   await user.click(screen.getByRole('button', { name: 'Valider' }));
   await screen.findByRole('heading', { name: 'Stock' });
   expect(stockOf(stockLevels(store.get().movements), 'coca')).toBe(8);
+});
+
+test('produit au poids : stock en kg, seuil et ajustement décimal', async () => {
+  const { user, store } = await renderApp({ db: dbWithOnions(2500), as: 'manager', path: '/stock' });
+  const stock = screen.getByLabelText('Stock de Oignons');
+  expect(stock).toHaveTextContent('2,5 kg');
+  expect(stock.closest('.list-row')).toHaveTextContent('Seuil 5 kg');
+  await user.click(screen.getByRole('button', { name: 'Ajuster Oignons' }));
+  const dialog = screen.getByRole('dialog', { name: 'Ajuster Oignons' });
+  await user.click(within(dialog).getByRole('button', { name: '0' }));
+  await user.click(within(dialog).getByRole('button', { name: 'Virgule' }));
+  await user.click(within(dialog).getByRole('button', { name: '5' }));
+  expect(dialog).toHaveTextContent('2,5 kg → 2 kg');
+  await user.click(within(dialog).getByRole('button', { name: 'Valider' }));
+  expect(store.get().movements.at(-1)).toMatchObject({ productId: 'oig', qty: -500, type: 'adjustment' });
+  expect(screen.getByLabelText('Stock de Oignons')).toHaveTextContent('2 kg');
+});
+
+test('inventaire d’un produit au poids : saisie décimale en kg', async () => {
+  const { user, store } = await renderApp({ db: dbWithOnions(2500), as: 'manager', path: '/stock/inventaire' });
+  const pad = () => screen.getByRole('complementary', { name: 'Comptage' });
+  await user.click(screen.getByRole('button', { name: /Oignons/ }));
+  expect(screen.getByRole('button', { name: /Oignons/ })).toHaveTextContent('Système : 2,5 kg');
+  await user.click(within(pad()).getByRole('button', { name: '1' }));
+  await user.click(within(pad()).getByRole('button', { name: 'Virgule' }));
+  await user.click(within(pad()).getByRole('button', { name: '2' }));
+  expect(store.get().inventoryDraft).toEqual({ oig: 1200 });
+  expect(screen.getByRole('button', { name: /Oignons/ })).toHaveTextContent('1,2 kg');
+  await user.click(within(pad()).getByRole('button', { name: 'Plus un' }));
+  expect(store.get().inventoryDraft).toEqual({ oig: 1300 });
 });

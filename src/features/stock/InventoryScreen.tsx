@@ -7,6 +7,7 @@ import { useDb, useStockLevels, useStore } from '../../data/StoreContext';
 import { useDevices } from '../../devices/DevicesProvider';
 import { findByBarcode, matchesProduct } from '../../domain/search';
 import { stockOf } from '../../domain/stock';
+import { formatStock, isWeighed, kgInput, parseKg } from '../../domain/units';
 import type { Id } from '../../domain/types';
 import { Button } from '../../ui/Button';
 import { Numpad } from '../../ui/Numpad';
@@ -25,9 +26,12 @@ export function InventoryScreen() {
   const [base, setBase] = useState<Record<Id, number>>(() => db.inventoryBase ?? {});
   const [selected, setSelected] = useState<Id | null>(null);
   const [query, setQuery] = useState('');
+  const [typing, setTyping] = useState('');
 
   const list = db.products.filter((p) => p.active && matchesProduct(p, query)).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
   const current = selected ? db.products.find((p) => p.id === selected) ?? null : null;
+  const weighed = current ? isWeighed(current) : false;
+  const step = weighed ? 100 : 1;
   const counted = Object.keys(counts).length;
 
   // Sauvegarde automatique du brouillon à chaque changement de comptage.
@@ -57,11 +61,29 @@ export function InventoryScreen() {
     });
   };
 
+  const select = (id: Id) => {
+    setSelected(id);
+    const p = db.products.find((x) => x.id === id);
+    setTyping(p && isWeighed(p) && counts[id] !== undefined ? kgInput(counts[id]) : '');
+  };
+
+  const typeKg = (id: Id, text: string) => {
+    setTyping(text);
+    const g = parseKg(text);
+    setCount(id, g === null ? '' : String(g));
+  };
+
+  const changeBy = (id: Id, delta: number) => {
+    const next = Math.max(0, (counts[id] ?? 0) + delta);
+    setCount(id, String(next));
+    setTyping(weighed ? kgInput(next) : '');
+  };
+
   const scan = async () => {
     const code = await scanner.scan();
     if (!code) return;
     const product = findByBarcode(db.products, code);
-    if (product) setSelected(product.id);
+    if (product) select(product.id);
     else toast.show(`Produit inconnu (${code})`);
   };
 
@@ -106,12 +128,12 @@ export function InventoryScreen() {
           </div>
           <div className="list">
             {list.map((p) => (
-              <button key={p.id} type="button" className={p.id === selected ? 'list-row selected' : 'list-row'} onClick={() => setSelected(p.id)}>
+              <button key={p.id} type="button" className={p.id === selected ? 'list-row selected' : 'list-row'} onClick={() => select(p.id)}>
                 <span className="list-row-main">
                   <span className="list-row-title">{p.name}</span>
-                  <span className="list-row-sub">Système : {stockOf(levels, p.id)}</span>
+                  <span className="list-row-sub">Système : {formatStock(p, stockOf(levels, p.id))}</span>
                 </span>
-                <span className="money">{counts[p.id] ?? '—'}</span>
+                <span className="money">{counts[p.id] === undefined ? '—' : formatStock(p, counts[p.id])}</span>
               </button>
             ))}
           </div>
@@ -121,15 +143,19 @@ export function InventoryScreen() {
             <>
               <p className="muted">{current.name}</p>
               <div className="counter">
-                <button type="button" className="icon-btn" aria-label="Moins un" onClick={() => setCount(current.id, String(Math.max(0, (counts[current.id] ?? 0) - 1)))}>
+                <button type="button" className="icon-btn" aria-label="Moins un" onClick={() => changeBy(current.id, -step)}>
                   <Minus size={20} />
                 </button>
-                <output className="amount-display" aria-label="Quantité comptée">{counts[current.id] ?? 0}</output>
-                <button type="button" className="icon-btn" aria-label="Plus un" onClick={() => setCount(current.id, String((counts[current.id] ?? 0) + 1))}>
+                <output className="amount-display" aria-label="Quantité comptée">{formatStock(current, counts[current.id] ?? 0)}</output>
+                <button type="button" className="icon-btn" aria-label="Plus un" onClick={() => changeBy(current.id, step)}>
                   <Plus size={20} />
                 </button>
               </div>
-              <Numpad value={counts[current.id] === undefined ? '' : String(counts[current.id])} onChange={(v) => setCount(current.id, v)} maxLength={5} />
+              {weighed ? (
+                <Numpad decimal value={typing} onChange={(v) => typeKg(current.id, v)} maxLength={7} />
+              ) : (
+                <Numpad value={counts[current.id] === undefined ? '' : String(counts[current.id])} onChange={(v) => setCount(current.id, v)} maxLength={5} />
+              )}
             </>
           ) : (
             <p className="empty">Choisissez ou scannez un produit</p>

@@ -1,6 +1,19 @@
 import { screen, within } from '@testing-library/react';
+import { makeTestDb } from '../../data/testDb';
 import { stockLevels, stockOf } from '../../domain/stock';
 import { renderApp } from '../../test/renderApp';
+
+const t = '2026-01-01T00:00:00.000Z';
+function dbWithOnions() {
+  const db = makeTestDb();
+  return {
+    ...db,
+    products: [
+      ...db.products,
+      { id: 'oig', name: 'Oignons', categoryId: 'cat-epicerie', salePrice: 600, costPrice: 450, alertThreshold: 5000, unit: 'kg' as const, favorite: false, photo: null, active: true, barcodes: ['700'], createdAt: t, updatedAt: t },
+    ],
+  };
+}
 
 test('enregistrer une livraison', async () => {
   const { user, store } = await renderApp({ as: 'manager', path: '/achats/nouvelle' });
@@ -43,4 +56,23 @@ test('ajouter un fournisseur', async () => {
   await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
   expect(screen.getByText('Fournisseur Test')).toBeInTheDocument();
   expect(store.get().suppliers).toHaveLength(2);
+});
+
+test('livraison d’un produit au poids : quantité en kg, prix au kg', async () => {
+  const { user, store } = await renderApp({ db: dbWithOnions(), as: 'manager', path: '/achats/nouvelle' });
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Fournisseur' }), 'Grossiste Central');
+  await user.type(screen.getByRole('searchbox', { name: 'Ajouter un produit' }), 'oignons');
+  await user.click(screen.getByRole('button', { name: /Oignons/ }));
+  const qty = screen.getByRole('textbox', { name: 'Quantité (kg) Oignons' });
+  expect(qty).toHaveValue('1');
+  await user.clear(qty);
+  await user.type(qty, '2,5');
+  const cost = screen.getByRole('textbox', { name: 'Prix d’achat Oignons' });
+  await user.clear(cost);
+  await user.type(cost, '450');
+  expect(screen.getByLabelText('Total de la livraison')).toHaveTextContent('1 125 F');
+  await user.click(screen.getByRole('button', { name: 'Valider la livraison' }));
+  expect(await screen.findByText('Grossiste Central')).toBeInTheDocument();
+  expect(stockOf(stockLevels(store.get().movements), 'oig')).toBe(2500);
+  expect(store.get().purchases.at(-1)?.total).toBe(1125);
 });

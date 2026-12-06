@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useDb, useStockLevels } from '../../data/StoreContext';
 import { matchesProduct } from '../../domain/search';
 import { needsRestock, stockOf } from '../../domain/stock';
+import { formatStock } from '../../domain/units';
 import type { Product } from '../../domain/types';
 import { Button } from '../../ui/Button';
 import { AdjustDialog } from './AdjustDialog';
@@ -40,10 +41,10 @@ export function StockScreen() {
           <div key={p.id} className="list-row" style={{ cursor: 'default' }}>
             <span className="list-row-main">
               <span className="list-row-title">{p.name}</span>
-              <span className="list-row-sub">Seuil {p.alertThreshold}</span>
+              <span className="list-row-sub">Seuil {formatStock(p, p.alertThreshold)}</span>
             </span>
             {needsRestock(p, level) && <span className="tag tag-warning">À commander</span>}
-            <strong className="money" aria-label={`Stock de ${p.name}`}>{level}</strong>
+            <strong className="money" aria-label={`Stock de ${p.name}`}>{formatStock(p, level)}</strong>
             <Button onClick={() => setAdjusting(p)} aria-label={`Ajuster ${p.name}`}>Ajuster</Button>
           </div>
         ))}

@@ -6,9 +6,10 @@ import { recordPurchase } from '../../data/actions';
 import { useDb, useStore } from '../../data/StoreContext';
 import { useDevices } from '../../devices/DevicesProvider';
 import { formatMoney } from '../../domain/money';
-import { purchaseTotal } from '../../domain/purchase';
+import { purchaseLineTotal, purchaseTotal } from '../../domain/purchase';
 import { findByBarcode, matchesProduct } from '../../domain/search';
 import type { Id, Product } from '../../domain/types';
+import { isWeighed, kgInput, parseKg } from '../../domain/units';
 import { Button } from '../../ui/Button';
 import { dateKey } from '../../ui/dates';
 import { Field, toInt } from '../../ui/Field';
@@ -40,7 +41,7 @@ export function PurchaseFormScreen() {
   const addProduct = (p: Product) => {
     setLines((ls) =>
       ls.some((l) => l.productId === p.id)
-        ? ls.map((l) => (l.productId === p.id ? { ...l, qty: String(toInt(l.qty) + 1) } : l))
+        ? ls.map((l) => (l.productId === p.id ? { ...l, qty: isWeighed(p) ? kgInput((parseKg(l.qty) ?? 0) + 1000) : String(toInt(l.qty) + 1) } : l))
         : [...ls, { productId: p.id, qty: '1', unitCost: String(p.costPrice) }],
     );
     setQuery('');
@@ -53,7 +54,10 @@ export function PurchaseFormScreen() {
     else toast.show(`Produit inconnu (${code})`);
   };
   const updateLine = (id: Id, patch: Partial<LineForm>) => setLines((ls) => ls.map((l) => (l.productId === id ? { ...l, ...patch } : l)));
-  const drafts = lines.map((l) => ({ productId: l.productId, qty: toInt(l.qty), unitCost: toInt(l.unitCost) }));
+  const drafts = lines.map((l) => {
+    const weighed = isWeighed(productOf(l.productId));
+    return { productId: l.productId, qty: weighed ? parseKg(l.qty) ?? Number.NaN : toInt(l.qty), unitCost: toInt(l.unitCost), ...(weighed ? { scale: 1000 } : {}) };
+  });
   const total = purchaseTotal(drafts.filter((d) => Number.isFinite(d.qty) && Number.isFinite(d.unitCost)));
   const results = query.trim() ? db.products.filter((p) => p.active && matchesProduct(p, query)).slice(0, 8) : [];
 
@@ -111,14 +115,15 @@ export function PurchaseFormScreen() {
 
       <div className="list">
         {lines.length === 0 && <p className="empty">Ajoutez les produits livrés</p>}
-        {lines.map((l) => {
+        {lines.map((l, i) => {
           const p = productOf(l.productId);
-          const lineTotal = toInt(l.qty) * toInt(l.unitCost);
+          const weighed = isWeighed(p);
+          const lineTotal = purchaseLineTotal(drafts[i]);
           return (
             <div key={l.productId} className="list-row" style={{ cursor: 'default', flexWrap: 'wrap' }}>
               <span className="list-row-main list-row-title">{p.name}</span>
-              <input className="input" style={{ width: 90 }} inputMode="numeric" aria-label={`Quantité ${p.name}`} value={l.qty} onChange={(e) => updateLine(l.productId, { qty: e.target.value })} />
-              <span className="muted">×</span>
+              <input className="input" style={{ width: 90 }} inputMode={weighed ? 'decimal' : 'numeric'} aria-label={weighed ? `Quantité (kg) ${p.name}` : `Quantité ${p.name}`} value={l.qty} onChange={(e) => updateLine(l.productId, { qty: e.target.value })} />
+              <span className="muted">{weighed ? '× /kg' : '×'}</span>
               <input className="input" style={{ width: 110 }} inputMode="numeric" aria-label={`Prix d’achat ${p.name}`} value={l.unitCost} onChange={(e) => updateLine(l.productId, { unitCost: e.target.value })} />
               <span className="money" style={{ minWidth: 100, textAlign: 'right' }}>{Number.isFinite(lineTotal) ? money(lineTotal) : '—'}</span>
               <button type="button" className="icon-btn" aria-label={`Retirer ${p.name}`} onClick={() => setLines((ls) => ls.filter((x) => x.productId !== l.productId))}>
