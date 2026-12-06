@@ -63,7 +63,7 @@ export function PrinterSection() {
       )}
       <label className="check-label">
         <input type="checkbox" checked={db.settings.autoPrint} onChange={(e) => updateSettings(store, { autoPrint: e.target.checked })} />
-        Imprimer le ticket automatiquement après chaque vente
+        Imprimer la facture automatiquement après chaque vente
       </label>
     </section>
   );

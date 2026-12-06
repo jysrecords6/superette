@@ -54,3 +54,9 @@ test('le préfixe de ticket est enregistré sans espaces', async () => {
   await user.click(screen.getByRole('button', { name: 'Enregistrer la boutique' }));
   expect(store.get().settings.ticketPrefix).toBe('C2');
 });
+
+test('réglage : impression automatique de la facture', async () => {
+  const { user, store } = await renderApp({ as: 'manager', path: '/reglages' });
+  await user.click(screen.getByRole('checkbox', { name: 'Imprimer la facture automatiquement après chaque vente' }));
+  expect(store.get().settings.autoPrint).toBe(true);
+});

@@ -20,33 +20,40 @@ test('espèces : montant rapide et monnaie à rendre', async () => {
   expect(onDone).toHaveBeenCalledWith([{ method: 'cash', amount: 12500, received: 15000, reference: null }]);
 });
 
-test('paiement partagé : espèces puis Wave avec référence', async () => {
+test('Mobile Money : toucher le bloc termine la vente pour tout le montant', async () => {
   const { onDone, user } = setup();
-  await user.click(screen.getByRole('checkbox', { name: 'Partager le paiement' }));
-  await user.click(screen.getByRole('button', { name: 'Saisir le montant' }));
-  let dialog = screen.getByRole('dialog', { name: 'Espèces reçues' });
+  const block = screen.getByRole('button', { name: 'Payer 12 500 F avec Orange Money' });
+  expect(within(block).getByRole('img', { name: 'Orange Money' })).toBeInTheDocument();
+  await user.click(block);
+  expect(onDone).toHaveBeenCalledWith([{ method: 'orange', amount: 12500, received: null, reference: null }]);
+});
+
+test('paiement partagé : une partie en espèces, le reste avec Wave', async () => {
+  const { onDone, user } = setup();
+  expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Payer une partie en espèces' }));
+  const dialog = screen.getByRole('dialog', { name: 'Partie payée en espèces' });
   for (const k of ['5', '00', '0']) await user.click(within(dialog).getByRole('button', { name: k }));
   await user.click(within(dialog).getByRole('button', { name: 'Ajouter' }));
   expect(screen.getByText('Reste à payer')).toBeInTheDocument();
-  await user.click(screen.getByRole('button', { name: /Wave/ }));
-  dialog = screen.getByRole('dialog', { name: 'Wave' });
-  expect(within(dialog).getByLabelText('Montant saisi')).toHaveTextContent('7 500 F');
-  await user.type(within(dialog).getByRole('textbox', { name: /Référence/ }), 'TX42');
-  await user.click(within(dialog).getByRole('button', { name: 'Ajouter' }));
-  await user.click(screen.getByRole('button', { name: 'Terminer la vente' }));
+  expect(onDone).not.toHaveBeenCalled();
+  await user.click(screen.getByRole('button', { name: 'Payer 7 500 F avec Wave' }));
   expect(onDone).toHaveBeenCalledWith([
     { method: 'cash', amount: 5000, received: 5000, reference: null },
-    { method: 'wave', amount: 7500, received: null, reference: 'TX42' },
+    { method: 'wave', amount: 7500, received: null, reference: null },
   ]);
 });
 
-test('Mobile Money : montant supérieur au reste refusé', async () => {
-  const { user } = setup(1000);
-  await user.click(screen.getByRole('button', { name: /Orange Money/ }));
-  const dialog = screen.getByRole('dialog', { name: 'Orange Money' });
-  await user.click(within(dialog).getByRole('button', { name: '0' }));
-  await user.click(within(dialog).getByRole('button', { name: 'Ajouter' }));
-  expect(within(dialog).getByRole('alert')).toHaveTextContent('Maximum 1 000 F');
+test('opérateur sans logo : bloc avec son nom', () => {
+  const custom = { ...settings, operators: [...settings.operators, { id: 'free', name: 'Free Money', color: '#CC0000' }] };
+  render(<PaymentSheet total={1000} settings={custom} onCancel={() => {}} onDone={() => {}} />);
+  expect(screen.getByRole('button', { name: 'Payer 1 000 F avec Free Money' })).toHaveTextContent('Free Money');
+});
+
+test('double appui sur un bloc Mobile Money : une seule vente', async () => {
+  const { onDone, user } = setup(1000);
+  await user.dblClick(screen.getByRole('button', { name: 'Payer 1 000 F avec Wave' }));
+  expect(onDone).toHaveBeenCalledTimes(1);
 });
 
 test('double appui sur « Terminer la vente » : une seule vente', async () => {

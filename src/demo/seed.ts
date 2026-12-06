@@ -153,7 +153,7 @@ export function createDemoDb(now: Date = new Date()): Db {
   const saleLines: SaleLine[] = [];
   const payments: Payment[] = [];
   const cashSessions: CashSession[] = [];
-  const operators = ['orange', 'wave', 'mtn'];
+  const operators = ['orange', 'wave'];
   let ticket = 1;
 
   for (let daysAgo = 60; daysAgo >= 1; daysAgo--) {
@@ -254,9 +254,8 @@ export function createDemoDb(now: Date = new Date()): Db {
       operators: [
         { id: 'orange', name: 'Orange Money', color: '#FF7900' },
         { id: 'wave', name: 'Wave', color: '#1DC8F2' },
-        { id: 'mtn', name: 'MTN MoMo', color: '#FFCC00' },
       ],
-      autoPrint: true,
+      autoPrint: false,
       deviceName: 'Caisse 1',
       ticketPrefix: 'C1',
       nextTicketNumber: ticket,

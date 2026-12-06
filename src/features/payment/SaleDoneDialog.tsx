@@ -1,4 +1,4 @@
-import { CheckCircle2 } from 'lucide-react';
+import { CheckCircle2, Printer } from 'lucide-react';
 import { formatMoney } from '../../domain/money';
 import type { Sale } from '../../domain/types';
 import { Button } from '../../ui/Button';
@@ -8,20 +8,22 @@ interface Props {
   sale: Sale;
   change: number;
   symbol: string;
-  onReprint(): void;
+  onPrint(): void;
   onClose(): void;
 }
 
-export function SaleDoneDialog({ sale, change, symbol, onReprint, onClose }: Props) {
+export function SaleDoneDialog({ sale, change, symbol, onPrint, onClose }: Props) {
   return (
     <Modal
       title="Vente terminée"
       onClose={onClose}
       footer={
-        <>
-          <Button size="lg" onClick={onReprint}>Réimprimer</Button>
+        <div className="done-actions">
+          <Button size="lg" block onClick={onPrint}>
+            <Printer size={20} aria-hidden="true" /> Imprimer la facture
+          </Button>
           <Button variant="primary" size="lg" block onClick={onClose}>Nouvelle vente</Button>
-        </>
+        </div>
       }
     >
       <CheckCircle2 size={48} color="var(--accent)" style={{ alignSelf: 'center' }} aria-hidden="true" />

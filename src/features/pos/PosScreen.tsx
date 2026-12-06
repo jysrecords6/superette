@@ -401,7 +401,7 @@ export function PosScreen() {
           sale={done.sale}
           change={done.payments.reduce((sum, p) => sum + p.change, 0)}
           symbol={symbol}
-          onReprint={() => void printSale(done.sale.id)}
+          onPrint={() => void printSale(done.sale.id)}
           onClose={() => setDone(null)}
         />
       )}

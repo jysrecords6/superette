@@ -1,14 +1,14 @@
-import { ChevronRight, X } from 'lucide-react';
+import { Banknote, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { methodLabel } from '../../data/labels';
 import { quickCashAmounts } from '../../domain/cash';
 import { formatMoney } from '../../domain/money';
 import { cashPayment, isCovered, mobilePayment, remainingDue, totalChange, type PaymentDraft } from '../../domain/payment';
-import { CASH, type Settings } from '../../domain/types';
+import type { Settings } from '../../domain/types';
 import { AmountDialog } from '../../ui/AmountDialog';
 import { Button } from '../../ui/Button';
 import { Modal } from '../../ui/Modal';
-import { MobileMoneyDialog } from './MobileMoneyDialog';
+import { OperatorBlock } from './OperatorBlock';
 import './payment.css';
 
 interface Props {
@@ -20,8 +20,7 @@ interface Props {
 
 export function PaymentSheet({ total, settings, onCancel, onDone }: Props) {
   const [payments, setPayments] = useState<PaymentDraft[]>([]);
-  const [split, setSplit] = useState(false);
-  const [asking, setAsking] = useState<string | null>(null);
+  const [asking, setAsking] = useState<'cash' | 'part' | null>(null);
   const submitted = useRef(false);
   const symbol = settings.currencySymbol;
   const money = (n: number) => formatMoney(n, symbol);
@@ -32,17 +31,21 @@ export function PaymentSheet({ total, settings, onCancel, onDone }: Props) {
   const add = (p: PaymentDraft | null) => {
     if (p) setPayments((ps) => [...ps, p]);
   };
-  const finish = () => {
-    if (submitted.current || !covered) return;
+  const submit = (list: PaymentDraft[]) => {
+    if (submitted.current || !isCovered(total, list)) return;
     submitted.current = true;
     try {
-      if (onDone(payments) === false) submitted.current = false;
+      if (onDone(list) === false) submitted.current = false;
     } catch (e) {
       submitted.current = false;
       throw e;
     }
   };
-  const operator = settings.operators.find((o) => o.id === asking);
+  const finish = () => submit(payments);
+  const payWith = (operatorId: string) => {
+    const p = mobilePayment(operatorId, remaining, remaining, '');
+    if (p) submit([...payments, p]);
+  };
 
   return (
     <Modal
@@ -97,49 +100,41 @@ export function PaymentSheet({ total, settings, onCancel, onDone }: Props) {
           <div className="pay-row">
             <span className="pay-row-label">Espèces</span>
             <div className="pay-row-options">
-              {!split &&
+              {payments.length === 0 &&
                 quickCashAmounts(remaining).map((a) => (
                   <Button key={a} onClick={() => add(cashPayment(remaining, a))}>
                     {money(a)}
                   </Button>
                 ))}
-              <Button onClick={() => setAsking(CASH)}>{split ? 'Saisir le montant' : 'Autre'}</Button>
+              <Button onClick={() => setAsking('cash')}>{payments.length === 0 ? 'Autre' : 'Saisir le montant'}</Button>
             </div>
           </div>
-          {settings.operators.map((o) => (
-            <button key={o.id} type="button" className="pay-row pay-row-btn" onClick={() => setAsking(o.id)}>
-              <span className="op-dot" style={{ background: o.color }} aria-hidden="true" />
-              <span className="pay-row-label">{o.name}</span>
-              <ChevronRight size={18} aria-hidden="true" />
-            </button>
-          ))}
-          <label className="split-toggle">
-            <input type="checkbox" checked={split} onChange={(e) => setSplit(e.target.checked)} />
-            Partager le paiement
-          </label>
+          {settings.operators.length > 0 && (
+            <>
+              <div className="pay-section-title">Mobile Money</div>
+              <div className="op-blocks">
+                {settings.operators.map((o) => (
+                  <OperatorBlock key={o.id} operator={o} amountLabel={money(remaining)} onPay={() => payWith(o.id)} />
+                ))}
+              </div>
+              {payments.length === 0 && (
+                <Button size="lg" block onClick={() => setAsking('part')}>
+                  <Banknote size={20} aria-hidden="true" /> Payer une partie en espèces
+                </Button>
+              )}
+            </>
+          )}
         </>
       )}
 
-      {asking === CASH && (
+      {asking && (
         <AmountDialog
-          title="Espèces reçues"
+          title={asking === 'part' ? 'Partie payée en espèces' : 'Espèces reçues'}
           symbol={symbol}
           confirmLabel="Ajouter"
           onClose={() => setAsking(null)}
           onConfirm={(amount) => {
             add(cashPayment(remaining, amount));
-            setAsking(null);
-          }}
-        />
-      )}
-      {operator && (
-        <MobileMoneyDialog
-          operatorName={operator.name}
-          remaining={remaining}
-          symbol={symbol}
-          onClose={() => setAsking(null)}
-          onAdd={(amount, reference) => {
-            add(mobilePayment(operator.id, remaining, amount, reference));
             setAsking(null);
           }}
         />
