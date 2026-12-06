@@ -67,7 +67,7 @@ export function AdjustDialog({ product, level, onClose }: Props) {
           ))}
         </select>
       </Field>
-      <output className="amount-display" aria-label="Quantité">{value || '0'}</output>
+      <output className="amount-display" aria-label="Quantité">{value || '0'}{weighed ? ' kg' : ''}</output>
       <Numpad value={value} onChange={setValue} maxLength={weighed ? 7 : 5} decimal={weighed} />
     </Modal>
   );

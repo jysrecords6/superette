@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react';
 import { closeCashSession, openCashSession, recordSale } from '../../data/actions';
 import { createStore } from '../../data/store';
 import { makeTestDb } from '../../data/testDb';
-import { addProduct, addWeight, emptyCart } from '../../domain/cart';
+import { addPack, addProduct, addWeight, emptyCart } from '../../domain/cart';
 import { cashPayment, mobilePayment } from '../../domain/payment';
 import { renderApp } from '../../test/renderApp';
 
@@ -65,4 +65,19 @@ test('meilleures ventes : quantité au poids en kg', async () => {
   await renderApp({ db: s.get(), as: 'manager', path: '/rapports' });
   const row = screen.getAllByRole('row').find((r) => r.textContent?.includes('Oignons'))!;
   expect(row.querySelector('td.num')).toHaveTextContent(/^0,75 kg$/);
+});
+
+test('meilleures ventes : une ligne paquet est nommée par le produit', async () => {
+  const s = createStore(makeTestDb());
+  s.update((d) => ({
+    ...d,
+    products: d.products.map((p) => (p.id === 'coca' ? { ...p, packs: [{ id: 'p6', label: 'Pack de 6', size: 6, price: 2200, barcode: '666' }] } : p)),
+  }));
+  openCashSession(s, { employeeId: 'emp-caissier', openingFloat: 10000 });
+  const coca = s.get().products.find((p) => p.id === 'coca')!;
+  recordSale(s, { cart: addPack(emptyCart, coca, coca.packs![0]), payments: [cashPayment(2200, 2200)!], employeeId: 'emp-caissier' });
+  await renderApp({ db: s.get(), as: 'manager', path: '/rapports' });
+  const row = screen.getAllByRole('row').find((r) => r.textContent?.includes('Coca-Cola'))!;
+  expect(row.querySelector('td')).toHaveTextContent(/^Coca-Cola 33 cl$/);
+  expect(row.querySelector('td.num')).toHaveTextContent(/^6$/);
 });

@@ -65,13 +65,16 @@ export function SalesReport() {
             </tr>
           </thead>
           <tbody>
-            {data.top.map((t) => (
+            {data.top.map((t) => {
+              const product = db.products.find((p) => p.id === t.key);
+              return (
               <tr key={t.key}>
-                <td>{t.label}</td>
-                <td className="num">{formatStock(db.products.find((p) => p.id === t.key) ?? {}, t.qty)}</td>
+                <td>{product?.name ?? t.label}</td>
+                <td className="num">{formatStock(product ?? {}, t.qty)}</td>
                 <td className="num">{money(t.revenue)}</td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
       </section>

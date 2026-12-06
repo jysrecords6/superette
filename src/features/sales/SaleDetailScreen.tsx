@@ -6,6 +6,7 @@ import { employeeName, methodLabel } from '../../data/labels';
 import { useDb, useStore } from '../../data/StoreContext';
 import { usePrinting } from '../../devices/usePrinting';
 import { formatMoney } from '../../domain/money';
+import { isWeighed, stockUnitsOf } from '../../domain/units';
 import { Button } from '../../ui/Button';
 import { formatDate, formatTime } from '../../ui/dates';
 import { useToast } from '../../ui/Toast';
@@ -32,6 +33,8 @@ export function SaleDetailScreen() {
   }
 
   const money = (n: number) => formatMoney(n, db.settings.currencySymbol);
+  const unitLabel = (l: (typeof lines)[number]) =>
+    isWeighed(db.products.find((p) => p.id === l.productId) ?? {}) ? 'Pesée' : stockUnitsOf(l) > 1 ? `${money(l.unitPrice)} le paquet` : `${money(l.unitPrice)} l’unité`;
   const lines = db.saleLines.filter((l) => l.saleId === sale.id);
   const payments = db.payments.filter((p) => p.saleId === sale.id);
 
@@ -63,7 +66,7 @@ export function SaleDetailScreen() {
             <span className="qty-badge">{l.qty}×</span>
             <span className="list-row-main">
               <span className="list-row-title">{l.label}</span>
-              <span className="list-row-sub">{money(l.unitPrice)} l’unité</span>
+              <span className="list-row-sub">{unitLabel(l)}</span>
             </span>
             <span className="money">{money(l.qty * l.unitPrice)}</span>
           </div>

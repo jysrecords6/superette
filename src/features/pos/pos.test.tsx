@@ -177,3 +177,15 @@ test('toucher une ligne pesée rouvre le poids', async () => {
   expect(within(cart()).getByRole('button', { name: /Oignons — 2 kg/ })).toBeInTheDocument();
   expect(within(cart()).queryByRole('button', { name: /Oignons — 1 kg/ })).toBeNull();
 });
+
+test('rouvrir une pesée : la première touche remplace le poids', async () => {
+  const { user } = await renderApp({ db: dbWithVariants(), as: 'cashier', path: '/caisse' });
+  await user.type(screen.getByRole('searchbox', { name: 'Rechercher un produit' }), '700{Enter}');
+  let d = screen.getByRole('dialog', { name: 'Poids (kg)' });
+  for (const k of ['0', 'Virgule', '7', '5']) await user.click(within(d).getByRole('button', { name: k }));
+  await user.click(within(d).getByRole('button', { name: 'Ajouter' }));
+  await user.click(within(cart()).getByRole('button', { name: /Oignons — 0,75 kg/ }));
+  d = screen.getByRole('dialog', { name: 'Poids (kg)' });
+  await user.click(within(d).getByRole('button', { name: '1' }));
+  expect(within(d).getByLabelText('Poids')).toHaveTextContent(/^1 kg$/);
+});

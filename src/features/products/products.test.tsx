@@ -101,3 +101,14 @@ test('passage au poids refusé si le produit a déjà du stock', async () => {
   await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
   expect(screen.getByText('Impossible de passer au poids : ce produit a déjà du stock ou des ventes')).toBeInTheDocument();
 });
+
+test('liste : produit au poids avec stock en kg et prix au kg', async () => {
+  const t = '2026-01-01T00:00:00.000Z';
+  const db = makeTestDb();
+  db.products.push({ id: 'oig', name: 'Oignons', categoryId: 'cat-epicerie', salePrice: 600, costPrice: 450, alertThreshold: 5000, unit: 'kg', favorite: false, photo: null, active: true, barcodes: ['700'], createdAt: t, updatedAt: t });
+  db.movements.push({ id: 'm-oig', productId: 'oig', qty: 23500, type: 'adjustment', refId: null, reason: null, employeeId: 'emp-gerante', createdAt: t });
+  await renderApp({ db, as: 'manager', path: '/produits' });
+  const row = screen.getByRole('link', { name: /Oignons/ });
+  expect(row).toHaveTextContent('Stock 23,5 kg');
+  expect(row).toHaveTextContent('600 F/kg');
+});

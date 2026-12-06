@@ -10,6 +10,7 @@ interface Props { product: Product; symbol: string; initialGrams?: number; onSav
 
 export function WeightDialog({ product, symbol, initialGrams, onSave, onRemove, onClose }: Props) {
   const [value, setValue] = useState(initialGrams ? kgInput(initialGrams) : '');
+  const [fresh, setFresh] = useState(true);
   const grams = parseKg(value);
   const valid = grams !== null && grams > 0;
   const money = (n: number) => formatMoney(n, symbol);
@@ -31,7 +32,13 @@ export function WeightDialog({ product, symbol, initialGrams, onSave, onRemove, 
       <p className="weight-total">
         {valid ? `${formatKg(grams)} × ${money(product.salePrice)}/kg = ${money(weighedPrice(product.salePrice, grams))}` : 'Saisissez le poids'}
       </p>
-      <Numpad value={value} onChange={setValue} decimal maxLength={7} />
+      <Numpad
+        value={fresh && initialGrams ? '' : value}
+        onChange={(v) => {
+          setFresh(false);
+          setValue(v);
+        }}
+        decimal maxLength={7} />
     </Modal>
   );
 }

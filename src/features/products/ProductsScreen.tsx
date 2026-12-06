@@ -4,6 +4,7 @@ import { useDb, useStockLevels } from '../../data/StoreContext';
 import { formatMoney } from '../../domain/money';
 import { matchesProduct } from '../../domain/search';
 import { needsRestock, stockOf } from '../../domain/stock';
+import { formatStock, isWeighed } from '../../domain/units';
 import { Button } from '../../ui/Button';
 import { CategoriesDialog } from './CategoriesDialog';
 import './products.css';
@@ -48,11 +49,11 @@ export function ProductsScreen() {
                   {p.name} {!p.active && <span className="tag">Archivé</span>}
                 </span>
                 <span className="list-row-sub">
-                  {c?.name} · Stock {level}
+                  {c?.name} · Stock {formatStock(p, level)}
                   {needsRestock(p, level) ? ' · à commander' : ''}
                 </span>
               </span>
-              <span className="money">{formatMoney(p.salePrice, db.settings.currencySymbol)}</span>
+              <span className="money">{formatMoney(p.salePrice, db.settings.currencySymbol)}{isWeighed(p) ? '/kg' : ''}</span>
             </Link>
           );
         })}

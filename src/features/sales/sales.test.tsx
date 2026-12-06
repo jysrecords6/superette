@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import { openCashSession, recordSale } from '../../data/actions';
 import { createStore } from '../../data/store';
 import { makeTestDb } from '../../data/testDb';
-import { addProduct, emptyCart } from '../../domain/cart';
+import { addPack, addProduct, addWeight, emptyCart } from '../../domain/cart';
 import { cashPayment, mobilePayment } from '../../domain/payment';
 import { stockLevels, stockOf } from '../../domain/stock';
 import { renderApp } from '../../test/renderApp';
@@ -55,4 +55,25 @@ test('le caissier doit saisir le PIN de la gérante', async () => {
   await user.click(within(dialog).getByRole('button', { name: 'Confirmer l’annulation' }));
   await screen.findByText('Annulée — Client parti (Aïcha)');
   expect(store.get().sales[0].voidedById).toBe('emp-gerante');
+});
+
+test('détail : « le paquet » pour un paquet, « Pesée » pour un produit au poids', async () => {
+  const t = '2026-01-01T00:00:00.000Z';
+  const s = createStore(makeTestDb());
+  s.update((d) => ({
+    ...d,
+    products: [
+      ...d.products.map((p) => (p.id === 'coca' ? { ...p, packs: [{ id: 'p6', label: 'Pack de 6', size: 6, price: 2200, barcode: '666' }] } : p)),
+      { id: 'oig', name: 'Oignons', categoryId: 'cat-epicerie', salePrice: 600, costPrice: 450, alertThreshold: 5000, unit: 'kg' as const, favorite: false, photo: null, active: true, barcodes: ['700'], createdAt: t, updatedAt: t },
+    ],
+  }));
+  openCashSession(s, { employeeId: 'emp-caissier', openingFloat: 0 });
+  const coca = s.get().products.find((p) => p.id === 'coca')!;
+  const oig = s.get().products.find((p) => p.id === 'oig')!;
+  recordSale(s, { cart: addWeight(addPack(emptyCart, coca, coca.packs![0]), oig, 750), payments: [cashPayment(2650, 2650)!], employeeId: 'emp-caissier' });
+  const db = s.get();
+  await renderApp({ db, as: 'manager', path: `/ventes/${db.sales[0].id}` });
+  expect(screen.getByText('2 200 F le paquet')).toBeInTheDocument();
+  expect(screen.getByText('Pesée')).toBeInTheDocument();
+  expect(screen.queryByText(/l’unité/)).toBeNull();
 });

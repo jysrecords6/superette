@@ -174,7 +174,7 @@ function ProductForm() {
             <input className="input" inputMode="numeric" value={numbers.costPrice} onChange={(e) => setNumbers((n) => ({ ...n, costPrice: e.target.value }))} />
           </Field>
           <Field label={weighed ? 'Seuil d’alerte (kg)' : 'Seuil d’alerte'} error={errors.alertThreshold} hint="« À commander » à partir de ce stock">
-            <input className="input" inputMode="numeric" value={numbers.alertThreshold} onChange={(e) => setNumbers((n) => ({ ...n, alertThreshold: e.target.value }))} />
+            <input className="input" inputMode={weighed ? 'decimal' : 'numeric'} value={numbers.alertThreshold} onChange={(e) => setNumbers((n) => ({ ...n, alertThreshold: e.target.value }))} />
           </Field>
         </div>
         {!weighed && (

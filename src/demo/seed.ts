@@ -191,7 +191,7 @@ export function createDemoDb(now: Date = new Date()): Db {
         const pack = prod.packs?.[0];
         if (pack && (prod.name === 'Coca-Cola 33 cl' || prod.name === 'Sprite 33 cl') && rand() < 0.1) {
           lines.push({
-            id: id('sl'), saleId: sale.id, productId: prod.id, label: `${prod.name} — ${pack.label}`, qty: 1, stockUnits: pack.size,
+            id: id('sl'), saleId: sale.id, productId: prod.id, label: `${prod.name} (${pack.label})`, qty: 1, stockUnits: pack.size,
             unitPrice: pack.price, unitCost: prod.costPrice * pack.size,
           });
           movements.push({ id: id('mv'), productId: prod.id, qty: -pack.size, type: 'sale', refId: sale.id, reason: null, employeeId, createdAt });

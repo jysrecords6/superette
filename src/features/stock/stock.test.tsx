@@ -93,6 +93,7 @@ test('produit au poids : stock en kg, seuil et ajustement décimal', async () =>
   await user.click(within(dialog).getByRole('button', { name: 'Virgule' }));
   await user.click(within(dialog).getByRole('button', { name: '5' }));
   expect(dialog).toHaveTextContent('2,5 kg → 2 kg');
+  expect(within(dialog).getByLabelText('Quantité')).toHaveTextContent(/^0,5 kg$/);
   await user.click(within(dialog).getByRole('button', { name: 'Valider' }));
   expect(store.get().movements.at(-1)).toMatchObject({ productId: 'oig', qty: -500, type: 'adjustment' });
   expect(screen.getByLabelText('Stock de Oignons')).toHaveTextContent('2 kg');
