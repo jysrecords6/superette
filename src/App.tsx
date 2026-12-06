@@ -21,7 +21,7 @@ export function App({ store }: { store: Store }) {
         <DevicesProvider>
           <AuthProvider>
             <PosCartProvider>
-              <BrowserRouter>
+              <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '') || '/'}>
                 <Gate />
               </BrowserRouter>
             </PosCartProvider>
