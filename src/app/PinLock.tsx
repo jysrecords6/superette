@@ -7,6 +7,7 @@ import { useDb } from '../data/StoreContext';
 import { Button } from '../ui/Button';
 import { Numpad } from '../ui/Numpad';
 import { useAuth } from './AuthContext';
+import { LOGO_BANNER } from './brand/logos';
 
 export function PinLock() {
   const db = useDb();
@@ -40,7 +41,8 @@ export function PinLock() {
   return (
     <main className="lock">
       <div className="lock-card">
-        <h1>{db.settings.shopName}</h1>
+        <img className="lock-logo" src={LOGO_BANNER} alt="" />
+        <h1 className="sr-only">{db.settings.shopName}</h1>
         {selected === null ? (
           <>
             <p className="muted">Qui êtes-vous ?</p>

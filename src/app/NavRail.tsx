@@ -5,6 +5,7 @@ import { NavLink } from 'react-router-dom';
 import type { Action } from '../domain/permissions';
 import { useDevices } from '../devices/DevicesProvider';
 import { useAuth } from './AuthContext';
+import { LOGO_MARK } from './brand/logos';
 
 interface NavItem {
   to: string;
@@ -48,6 +49,7 @@ export function NavRail() {
   return (
     <nav className="nav" aria-label="Navigation principale">
       <div className="nav-items">
+        <img className="nav-logo tablet-only" src={LOGO_MARK} alt="" />
         {items.map((i) => (
           <NavLink key={i.to} to={i.to} end={i.to === '/caisse'} className={linkClass(i.phone ? '' : 'tablet-only')}>
             <i.icon size={22} aria-hidden="true" />

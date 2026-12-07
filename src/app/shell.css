@@ -49,3 +49,12 @@ a.list-row { color: inherit; text-decoration: none; }
 .pin-dots { display: flex; justify-content: center; gap: 16px; }
 .dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--text); }
 .dot.filled { background: var(--text); }
+
+/* Logo de la supérette */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.lock-logo { width: 100%; height: auto; border-radius: var(--radius-sm); }
+.nav-logo { width: 64px; height: auto; margin: 0 auto 8px; border-radius: var(--radius-sm); }
+.statusbar-logo { height: 40px; width: auto; margin-right: auto; border-radius: 4px; }

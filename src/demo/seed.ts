@@ -246,7 +246,7 @@ export function createDemoDb(now: Date = new Date()): Db {
   return {
     version: 1,
     settings: {
-      shopName: 'Supérette du Quartier',
+      shopName: 'Le P’tit Marché',
       address: 'Rue 10, Quartier Centre',
       phone: '77 000 00 00',
       receiptFooter: 'Merci de votre visite !',

@@ -7,6 +7,7 @@
   font-family: ui-monospace, Menlo, Consolas, monospace;
   font-size: 13px;
   line-height: 1.45;
-  white-space: pre;
   overflow-x: auto;
 }
+.receipt-preview pre { margin: 0; font: inherit; white-space: pre; }
+.receipt-logo { display: block; width: 100%; height: auto; margin-bottom: 8px; filter: grayscale(1); }
