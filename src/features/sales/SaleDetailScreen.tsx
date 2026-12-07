@@ -8,6 +8,7 @@ import { usePrinting } from '../../devices/usePrinting';
 import { formatMoney } from '../../domain/money';
 import { isWeighed, stockUnitsOf } from '../../domain/units';
 import { Button } from '../../ui/Button';
+import { PaymentMethodIcon } from '../payment/PaymentMethodIcon';
 import { formatDate, formatTime } from '../../ui/dates';
 import { useToast } from '../../ui/Toast';
 import '../pos/pos.css';
@@ -80,6 +81,7 @@ export function SaleDetailScreen() {
       <div className="list">
         {payments.map((p) => (
           <div key={p.id} className="list-row" style={{ cursor: 'default' }}>
+            <PaymentMethodIcon settings={db.settings} method={p.method} size={40} />
             <span className="list-row-main">
               <span className="list-row-title">{methodLabel(db.settings, p.method)}</span>
               {p.received !== null && <span className="list-row-sub">Reçu {money(p.received)} · Rendu {money(p.change)}</span>}

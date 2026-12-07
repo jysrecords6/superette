@@ -1,8 +1,5 @@
 import type { MobileMoneyOperator } from '../../domain/types';
-import orangeMoneyLogo from './logos/orange-money.png';
-import waveLogo from './logos/wave.png';
-
-const LOGOS: Record<string, string> = { orange: orangeMoneyLogo, wave: waveLogo };
+import { OPERATOR_LOGOS } from './operatorLogos';
 
 interface Props {
   operator: MobileMoneyOperator;
@@ -12,7 +9,7 @@ interface Props {
 
 /** Bloc façon widget : un appui encaisse tout le reste dû avec cet opérateur. */
 export function OperatorBlock({ operator, amountLabel, onPay }: Props) {
-  const logo = LOGOS[operator.id];
+  const logo = OPERATOR_LOGOS[operator.id];
   return (
     <button
       type="button"

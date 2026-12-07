@@ -6,6 +6,7 @@ import { useDb } from '../../data/StoreContext';
 import { formatMoney } from '../../domain/money';
 import { CASH } from '../../domain/types';
 import { dateKey, formatTime, isoDateKey } from '../../ui/dates';
+import { PaymentMethodIcon } from '../payment/PaymentMethodIcon';
 
 export function SalesScreen() {
   const db = useDb();
@@ -55,7 +56,8 @@ export function SalesScreen() {
         <div className="list">
           {sales.map((s) => {
             const count = db.saleLines.filter((l) => l.saleId === s.id).reduce((n, l) => n + l.qty, 0);
-            const methods = [...new Set(db.payments.filter((p) => p.saleId === s.id).map((p) => methodLabel(db.settings, p.method)))].join(' + ');
+            const methodIds = [...new Set(db.payments.filter((p) => p.saleId === s.id).map((p) => p.method))];
+            const methods = methodIds.map((m) => methodLabel(db.settings, m)).join(' + ');
             return (
               <Link key={s.id} to={`/ventes/${s.id}`} className="list-row">
                 <span className="muted money">{formatTime(s.createdAt)}</span>
@@ -66,6 +68,9 @@ export function SalesScreen() {
                   <span className="list-row-sub">
                     {count} article(s) · {methods} · {employeeName(db, s.employeeId)}
                   </span>
+                </span>
+                <span className="pm-icons">
+                  {methodIds.map((m) => <PaymentMethodIcon key={m} settings={db.settings} method={m} size={28} />)}
                 </span>
                 <span className="money">{formatMoney(s.total, symbol)}</span>
               </Link>

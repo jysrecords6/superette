@@ -28,3 +28,12 @@
 .op-block-name { flex: 1; display: flex; align-items: center; text-align: center; font-size: 20px; font-weight: 700; text-shadow: 0 1px 2px rgb(0 0 0 / 0.3); }
 .op-block-amount { font-size: 15px; font-weight: 700; }
 .done-actions { display: grid; gap: 10px; width: 100%; }
+.pm-icon {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 9px; overflow: hidden; object-fit: cover; box-shadow: 0 1px 3px rgb(0 0 0 / 0.15);
+}
+.pm-icon-cash { background: #E7F5EC; color: #0E7A4F; }
+.pm-icon-logo { background-position: center; background-repeat: no-repeat; background-size: cover; }
+.pm-icon-orange { background-color: #fff; background-size: 150%; border: 1px solid var(--border); }
+.pm-icon-other { color: #fff; font-weight: 700; }
+.pm-icons { display: inline-flex; gap: 4px; }

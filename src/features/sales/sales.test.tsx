@@ -77,3 +77,13 @@ test('détail : « le paquet » pour un paquet, « Pesée » pour un produit au 
   expect(screen.getByText('Pesée')).toBeInTheDocument();
   expect(screen.queryByText(/l’unité/)).toBeNull();
 });
+
+test('ventes : logo Wave ou icône espèces sur le ticket et dans la liste', async () => {
+  const db = dbWithTwoSales();
+  const { user } = await renderApp({ db, as: 'manager', path: '/ventes' });
+  const rows = screen.getAllByRole('link', { name: /C1-/ });
+  expect(within(rows.find((r) => r.textContent!.includes('Wave'))!).getByRole('img', { name: 'Wave' })).toBeInTheDocument();
+  expect(within(rows.find((r) => r.textContent!.includes('Espèces'))!).getByRole('img', { name: 'Espèces' })).toBeInTheDocument();
+  await user.click(rows.find((r) => r.textContent!.includes('Wave'))!);
+  expect(screen.getByRole('img', { name: 'Wave' }).style.backgroundImage).toContain('wave');
+});
