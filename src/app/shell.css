@@ -58,3 +58,4 @@ a.list-row { color: inherit; text-decoration: none; }
 .lock-logo { width: 100%; height: auto; border-radius: var(--radius-sm); }
 .nav-logo { width: 64px; height: auto; margin: 0 auto 8px; border-radius: var(--radius-sm); }
 .statusbar-logo { height: 40px; width: auto; margin-right: auto; border-radius: 4px; }
+.sale-logo { width: min(360px, 100%); height: auto; align-self: center; border-radius: var(--radius-sm); }

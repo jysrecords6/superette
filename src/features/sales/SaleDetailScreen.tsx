@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../../app/AuthContext';
+import { LOGO_BANNER } from '../../app/brand/logos';
 import { voidSale } from '../../data/actions';
 import { employeeName, methodLabel } from '../../data/labels';
 import { useDb, useStore } from '../../data/StoreContext';
@@ -41,9 +42,10 @@ export function SaleDetailScreen() {
 
   return (
     <div className="page">
+      <Link to="/ventes" className="muted">← Ventes</Link>
+      <img className="sale-logo" src={LOGO_BANNER} alt="Logo de la supérette" />
       <div className="page-header">
         <div>
-          <Link to="/ventes" className="muted">← Ventes</Link>
           <h1>Ticket {sale.ticketNumber}</h1>
           <span className="muted">
             {formatDate(sale.createdAt)} {formatTime(sale.createdAt)} · {employeeName(db, sale.employeeId)}

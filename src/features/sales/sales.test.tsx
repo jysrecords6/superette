@@ -86,4 +86,5 @@ test('ventes : logo Wave ou icône espèces sur le ticket et dans la liste', asy
   expect(within(rows.find((r) => r.textContent!.includes('Espèces'))!).getByRole('img', { name: 'Espèces' })).toBeInTheDocument();
   await user.click(rows.find((r) => r.textContent!.includes('Wave'))!);
   expect(screen.getByRole('img', { name: 'Wave' }).style.backgroundImage).toContain('wave');
+  expect(screen.getByRole('img', { name: 'Logo de la supérette' })).toBeInTheDocument();
 });
