@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { closeCashSession, openCashSession, recordSale } from '../../data/actions';
 import { createStore } from '../../data/store';
 import { makeTestDb } from '../../data/testDb';
@@ -80,4 +80,24 @@ test('meilleures ventes : une ligne paquet est nommée par le produit', async ()
   const row = screen.getAllByRole('row').find((r) => r.textContent?.includes('Coca-Cola'))!;
   expect(row.querySelector('td')).toHaveTextContent(/^Coca-Cola 33 cl$/);
   expect(row.querySelector('td.num')).toHaveTextContent(/^6$/);
+});
+
+test('période personnalisée : choix des dates, erreur si la fin est avant le début', async () => {
+  const { user } = await renderApp({ db: storeWithSales().get(), as: 'manager', path: '/rapports' });
+  await user.click(screen.getByRole('tab', { name: 'Dates' }));
+  const today = new Date();
+  const key = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const [from, to] = screen.getAllByDisplayValue(/\d{4}-\d{2}-\d{2}/) as HTMLInputElement[];
+  expect(to.value).toBe(key(today));
+  expect(kpi('Chiffre d’affaires')).toHaveTextContent('1 700 F');
+
+  // Seulement hier : aucune vente.
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  fireEvent.change(to, { target: { value: key(yesterday) } });
+  expect(kpi('Chiffre d’affaires')).toHaveTextContent('0 F');
+
+  // Fin avant le début : message, pas de chiffres.
+  fireEvent.change(from, { target: { value: key(today) } });
+  expect(screen.getByRole('alert')).toHaveTextContent('La date de fin doit être après la date de début');
+  expect(screen.queryByRole('region', { name: 'Évolution' })).not.toBeInTheDocument();
 });

@@ -121,3 +121,26 @@ export function salesSeries(d: ReportData, r: Range): Bucket[] {
   }
   return buckets;
 }
+
+/** Nombre maximal de jours d'une période personnalisée (un graphique par jour). */
+export const MAX_CUSTOM_DAYS = 366;
+
+const parseDayKey = (key: string): Date | null => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
+};
+
+/**
+ * Période choisie par dates (« AAAA-MM-JJ », fin incluse), comparée à la période
+ * de même durée juste avant. Renvoie un message d'erreur si les dates sont invalides.
+ */
+export function customRanges(fromKey: string, toKey: string): { current: Range; previous: Range } | string {
+  const from = parseDayKey(fromKey);
+  const to = parseDayKey(toKey);
+  if (!from || !to) return 'Choisissez une date de début et une date de fin';
+  if (to < from) return 'La date de fin doit être après la date de début';
+  const end = addDays(to, 1);
+  const days = Math.round((end.getTime() - from.getTime()) / 86_400_000);
+  if (days > MAX_CUSTOM_DAYS) return `Période trop longue (${MAX_CUSTOM_DAYS} jours au maximum)`;
+  return { current: { start: from, end }, previous: { start: addDays(from, -days), end: from } };
+}

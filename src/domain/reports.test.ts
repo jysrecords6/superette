@@ -1,4 +1,4 @@
-import { periodRanges, salesSeries, summarize, topProducts, variation, type ReportData } from './reports';
+import { customRanges, periodRanges, salesSeries, summarize, topProducts, variation, type ReportData } from './reports';
 import type { Payment, Sale, SaleLine } from './types';
 
 const at = (day: number, hour: number) => new Date(2026, 11, day, hour, 30).toISOString();
@@ -89,4 +89,22 @@ test('top produits : quantités en unités de stock', () => {
   };
   const { current } = periodRanges('1W', now);
   expect(topProducts(d, current)[0].qty).toBe(13);
+});
+
+test('période personnalisée : dates incluses, comparée à la période d’avant', () => {
+  const r = customRanges('2026-12-04', '2026-12-05');
+  if (typeof r === 'string') throw new Error(r);
+  expect(r.current).toEqual({ start: new Date(2026, 11, 4), end: new Date(2026, 11, 6) });
+  expect(r.previous).toEqual({ start: new Date(2026, 11, 2), end: new Date(2026, 11, 4) });
+  expect(summarize(data, r.current).gross).toBe(3100);
+  expect(salesSeries(data, r.current)).toHaveLength(2);
+});
+
+test('période personnalisée : un seul jour, dates invalides ou trop longues', () => {
+  const day = customRanges('2026-12-05', '2026-12-05');
+  if (typeof day === 'string') throw new Error(day);
+  expect(summarize(data, day.current).gross).toBe(2100);
+  expect(customRanges('2026-12-05', '2026-12-04')).toBe('La date de fin doit être après la date de début');
+  expect(customRanges('', '2026-12-04')).toBe('Choisissez une date de début et une date de fin');
+  expect(customRanges('2024-01-01', '2026-12-04')).toMatch(/trop longue/);
 });

@@ -22,3 +22,7 @@
   .reports-menu h1 { display: none; }
   .reports-menu button { flex: none; border-bottom: none; }
 }
+.custom-range { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.custom-range label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 14px; }
+.custom-range .input { width: auto; }
+.custom-range .field-error, .custom-range .muted { margin: 0 0 10px; }
