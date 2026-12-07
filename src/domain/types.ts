@@ -54,7 +54,10 @@ export interface Product {
   name: string;
   categoryId: Id;
   salePrice: number;
+  /** Prix d'achat retenu pour la marge : coût moyen pondéré du stock. */
   costPrice: number;
+  /** Dernier prix payé au fournisseur (information). */
+  lastSupplierCost?: number;
   alertThreshold: number;
   favorite: boolean;
   photo: string | null;
@@ -158,6 +161,22 @@ export interface StockMovement {
   createdAt: string;
 }
 
+export type PriceField = 'sale' | 'cost';
+
+/** Historique des prix : chaque ajustement manuel ou changement de coût à la livraison. */
+export interface PriceChange {
+  id: Id;
+  productId: Id;
+  field: PriceField;
+  oldPrice: number;
+  newPrice: number;
+  reason: string;
+  /** Achat à l'origine du changement (livraison), sinon null. */
+  refId: Id | null;
+  employeeId: Id;
+  createdAt: string;
+}
+
 export interface CartLine {
   productId: Id | null;
   label: string;
@@ -199,4 +218,6 @@ export interface Db {
   inventoryDraft: Record<Id, number> | null;
   /** Stock système de chaque produit au moment où il a été compté (absent dans les anciens brouillons). */
   inventoryBase?: Record<Id, number> | null;
+  /** Historique des prix (absent dans les anciennes données). */
+  priceChanges?: PriceChange[];
 }

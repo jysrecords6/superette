@@ -5,11 +5,12 @@ import { hashPin, isValidPin } from '../domain/pin';
 import { cleanBarcodes, productFromDraft, validateProduct, type ProductDraft, type ProductErrors } from '../domain/product';
 import { buildPurchase, type PurchaseLineDraft } from '../domain/purchase';
 import { buildSale, buildVoid, type SaleRecords } from '../domain/sale';
-import { buildAdjustment, stockLevels } from '../domain/stock';
+import { averageCost, buildPriceChange, validatePriceChange } from '../domain/pricing';
+import { buildAdjustment, stockLevels, stockOf } from '../domain/stock';
 import { formatTicketNumber } from '../domain/ticket';
 import { isWeighed, unitOf } from '../domain/units';
 import type {
-  Cart, CashSession, Category, Db, Employee, HeldCart, Id, Product, Role, Settings, Supplier,
+  Cart, CashSession, Category, Db, Employee, HeldCart, Id, PriceField, Product, Role, Settings, Supplier,
 } from '../domain/types';
 import { newId } from './id';
 import type { Store } from './store';
@@ -101,7 +102,14 @@ export function saveProduct(store: Store, draft: ProductDraft, id: Id | null, no
       },
     };
   }
-  const product: Product = { ...productFromDraft(d), id: existing?.id ?? newId(), createdAt: existing?.createdAt ?? now, updatedAt: now };
+  const product: Product = {
+    ...productFromDraft(d),
+    // Les prix d'un produit existant ne changent que par « Ajuster » (historique) ou par une livraison.
+    ...(existing ? { salePrice: existing.salePrice, costPrice: existing.costPrice, lastSupplierCost: existing.lastSupplierCost } : {}),
+    id: existing?.id ?? newId(),
+    createdAt: existing?.createdAt ?? now,
+    updatedAt: now,
+  };
   store.update((x) => ({
     ...x,
     products: existing ? x.products.map((p) => (p.id === product.id ? product : p)) : [...x.products, product],
@@ -133,6 +141,26 @@ export function adjustStock(
 ): void {
   const movement = buildAdjustment({ ...i, now: i.now ?? nowIso(), newId });
   store.update((d) => ({ ...d, movements: [...d.movements, movement] }));
+}
+
+export function adjustPrice(
+  store: Store,
+  i: { productId: Id; field: PriceField; newPrice: number; reason: string; employeeId: Id; now?: string },
+): void {
+  const now = i.now ?? nowIso();
+  const p = store.get().products.find((x) => x.id === i.productId);
+  if (!p) throw new Error('Produit introuvable');
+  const oldPrice = i.field === 'sale' ? p.salePrice : p.costPrice;
+  const error = validatePriceChange(i.field, oldPrice, i.newPrice, i.reason);
+  if (error) throw new Error(error);
+  const change = buildPriceChange({ ...i, oldPrice, now, newId });
+  store.update((d) => ({
+    ...d,
+    products: d.products.map((x) =>
+      x.id === p.id ? { ...x, ...(i.field === 'sale' ? { salePrice: i.newPrice } : { costPrice: i.newPrice }), updatedAt: now } : x,
+    ),
+    priceChanges: [...(d.priceChanges ?? []), change],
+  }));
 }
 
 export function saveInventoryDraft(
@@ -167,17 +195,37 @@ export function recordPurchase(
     return p && isWeighed(p) ? { ...l, scale: 1000 } : l;
   });
   const r = buildPurchase({ supplierId: i.supplierId, date: i.date, lines, employeeId: i.employeeId, now, newId });
-  const lastCost = new Map(r.lines.map((l) => [l.productId, l.unitCost]));
-  store.update((d) => ({
-    ...d,
-    purchases: [...d.purchases, r.purchase],
-    purchaseLines: [...d.purchaseLines, ...r.lines],
-    movements: [...d.movements, ...r.movements],
-    products: d.products.map((p) => {
-      const cost = lastCost.get(p.id);
-      return cost === undefined ? p : { ...p, costPrice: cost, updatedAt: now };
-    }),
-  }));
+  const supplier = store.get().suppliers.find((x) => x.id === i.supplierId);
+  store.update((d) => {
+    // Coût moyen pondéré : le stock restant garde son coût, chaque ligne livrée arrive à son prix.
+    const levels = stockLevels(d.movements);
+    const costs = new Map<Id, { cost: number; stock: number; last: number }>();
+    for (const l of r.lines) {
+      const p = d.products.find((x) => x.id === l.productId);
+      if (!p) continue;
+      const cur = costs.get(p.id) ?? { cost: p.costPrice, stock: stockOf(levels, p.id), last: p.costPrice };
+      costs.set(p.id, { cost: averageCost(cur.stock, cur.cost, l.qty, l.unitCost), stock: Math.max(cur.stock, 0) + l.qty, last: l.unitCost });
+    }
+    const changes = d.products.flatMap((p) => {
+      const c = costs.get(p.id);
+      if (!c || c.cost === p.costPrice) return [];
+      return [buildPriceChange({
+        productId: p.id, field: 'cost', oldPrice: p.costPrice, newPrice: c.cost,
+        reason: `Livraison — ${supplier?.name ?? 'fournisseur'}`, refId: r.purchase.id, employeeId: i.employeeId, now, newId,
+      })];
+    });
+    return {
+      ...d,
+      purchases: [...d.purchases, r.purchase],
+      purchaseLines: [...d.purchaseLines, ...r.lines],
+      movements: [...d.movements, ...r.movements],
+      products: d.products.map((p) => {
+        const c = costs.get(p.id);
+        return c === undefined ? p : { ...p, costPrice: c.cost, lastSupplierCost: c.last, updatedAt: now };
+      }),
+      priceChanges: [...(d.priceChanges ?? []), ...changes],
+    };
+  });
   return r;
 }
 

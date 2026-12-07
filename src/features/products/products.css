@@ -10,3 +10,6 @@ a.chip { text-decoration: none; color: inherit; }
 .photo-preview { width: 96px; height: 96px; border-radius: var(--radius-sm); object-fit: cover; background: var(--surface-2); }
 .check-label { display: flex; align-items: center; gap: 8px; }
 .pack-row { display: grid; grid-template-columns: 2fr 1fr 1fr 2fr auto; gap: 8px; align-items: center; }
+.price-box-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; }
+.price-box-row strong { font-size: 20px; }
+.price-preview { text-align: center; font-weight: 600; }

@@ -3,16 +3,21 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { usePosCart } from '../../app/PosCartContext';
 import { saveProduct } from '../../data/actions';
+import { employeeName } from '../../data/labels';
 import { useDb, useStore } from '../../data/StoreContext';
 import { useDevices } from '../../devices/DevicesProvider';
 import { newId } from '../../data/id';
 import { addProduct } from '../../domain/cart';
 import { draftFromProduct, emptyProductDraft, type ProductDraft, type ProductErrors } from '../../domain/product';
+import { formatMoney } from '../../domain/money';
+import type { PriceField } from '../../domain/types';
 import { kgInput, parseKg, unitOf } from '../../domain/units';
 import { Button } from '../../ui/Button';
 import { Field, toInt } from '../../ui/Field';
 import { resizeImage } from '../../ui/image';
+import { formatDate, formatTime } from '../../ui/dates';
 import { useToast } from '../../ui/Toast';
+import { PriceDialog } from './PriceDialog';
 import './products.css';
 
 /** Remonte le formulaire quand on passe d'une fiche à « Ajouter un format » (même composant, autre route). */
@@ -62,6 +67,7 @@ function ProductForm() {
   );
   const [newCode, setNewCode] = useState('');
   const [errors, setErrors] = useState<ProductErrors>({});
+  const [adjusting, setAdjusting] = useState<PriceField | null>(null);
 
   if (id && !existing) {
     return (
@@ -84,6 +90,7 @@ function ProductForm() {
   const setPack = (id: string, patch: Partial<(typeof packRows)[number]>) =>
     setPackRows((rows) => rows.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   const groupMates = existing?.groupName ? db.products.filter((p) => p.id !== existing.id && p.groupName === existing.groupName) : [];
+  const money = (n: number) => formatMoney(n, db.settings.currencySymbol);
   const save = () => {
     const result = saveProduct(
       store,
@@ -167,12 +174,34 @@ function ProductForm() {
           </select>
         </Field>
         <div className="grid-2">
-          <Field label={weighed ? 'Prix de vente (par kg)' : 'Prix de vente'} error={errors.salePrice} hint={db.settings.currencySymbol}>
-            <input className="input" inputMode="numeric" value={numbers.salePrice} onChange={(e) => setNumbers((n) => ({ ...n, salePrice: e.target.value }))} />
-          </Field>
-          <Field label={weighed ? 'Prix d’achat (par kg)' : 'Prix d’achat'} error={errors.costPrice} hint="Mis à jour à chaque livraison">
-            <input className="input" inputMode="numeric" value={numbers.costPrice} onChange={(e) => setNumbers((n) => ({ ...n, costPrice: e.target.value }))} />
-          </Field>
+          {existing ? (
+            <>
+              <PriceBox
+                label="Prix de vente"
+                value={`${money(existing.salePrice)}${weighed ? '/kg' : ''}`}
+                onAdjust={() => setAdjusting('sale')}
+              />
+              <PriceBox
+                label="Prix d’achat"
+                value={`${money(existing.costPrice)}${weighed ? '/kg' : ''}`}
+                hint={
+                  existing.lastSupplierCost !== undefined && existing.lastSupplierCost !== existing.costPrice
+                    ? `Coût moyen du stock · dernier prix fournisseur ${money(existing.lastSupplierCost)}`
+                    : 'Coût moyen du stock, recalculé à chaque livraison'
+                }
+                onAdjust={() => setAdjusting('cost')}
+              />
+            </>
+          ) : (
+            <>
+              <Field label={weighed ? 'Prix de vente (par kg)' : 'Prix de vente'} error={errors.salePrice} hint={db.settings.currencySymbol}>
+                <input className="input" inputMode="numeric" value={numbers.salePrice} onChange={(e) => setNumbers((n) => ({ ...n, salePrice: e.target.value }))} />
+              </Field>
+              <Field label={weighed ? 'Prix d’achat (par kg)' : 'Prix d’achat'} error={errors.costPrice} hint="Recalculé à chaque livraison (coût moyen)">
+                <input className="input" inputMode="numeric" value={numbers.costPrice} onChange={(e) => setNumbers((n) => ({ ...n, costPrice: e.target.value }))} />
+              </Field>
+            </>
+          )}
           <Field label={weighed ? 'Seuil d’alerte (kg)' : 'Seuil d’alerte'} error={errors.alertThreshold} hint="« À commander » à partir de ce stock">
             <input className="input" inputMode={weighed ? 'decimal' : 'numeric'} value={numbers.alertThreshold} onChange={(e) => setNumbers((n) => ({ ...n, alertThreshold: e.target.value }))} />
           </Field>
@@ -262,6 +291,55 @@ function ProductForm() {
           <Link to="/produits" className="btn btn-ghost btn-lg">Annuler</Link>
         </div>
       </div>
+      {existing && <PriceHistory productId={existing.id} weighed={weighed} />}
+      {existing && adjusting && (
+        <PriceDialog product={existing} field={adjusting} symbol={db.settings.currencySymbol} onClose={() => setAdjusting(null)} />
+      )}
     </div>
+  );
+}
+
+function PriceBox({ label, value, hint, onAdjust }: { label: string; value: string; hint?: string; onAdjust(): void }) {
+  return (
+    <div className="field price-box" role="group" aria-label={label}>
+      <span className="field-label">{label}</span>
+      <div className="price-box-row">
+        <strong className="money">{value}</strong>
+        <Button onClick={onAdjust}>Ajuster</Button>
+      </div>
+      {hint && <span className="field-hint">{hint}</span>}
+    </div>
+  );
+}
+
+function PriceHistory({ productId, weighed }: { productId: string; weighed: boolean }) {
+  const db = useDb();
+  const changes = (db.priceChanges ?? []).filter((c) => c.productId === productId).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const money = (n: number) => `${formatMoney(n, db.settings.currencySymbol)}${weighed ? '/kg' : ''}`;
+  return (
+    <section className="form-card" aria-label="Historique des prix">
+      <h2>Historique des prix</h2>
+      {changes.length === 0 ? (
+        <p className="muted">Aucun changement de prix enregistré</p>
+      ) : (
+        <div className="list">
+          {changes.map((c) => (
+            <div key={c.id} className="list-row" style={{ cursor: 'default' }}>
+              <span className="list-row-main">
+                <span className="list-row-title">
+                  {c.field === 'sale' ? 'Prix de vente' : 'Prix d’achat'} : {money(c.oldPrice)} → {money(c.newPrice)}
+                </span>
+                <span className="list-row-sub">
+                  {formatDate(c.createdAt)} {formatTime(c.createdAt)} · {c.reason} · {employeeName(db, c.employeeId)}
+                </span>
+              </span>
+              <span className={`tag ${c.newPrice > c.oldPrice ? 'tag-danger' : 'tag-success'}`}>
+                {c.newPrice > c.oldPrice ? '+' : '−'}{formatMoney(Math.abs(c.newPrice - c.oldPrice), db.settings.currencySymbol)}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }

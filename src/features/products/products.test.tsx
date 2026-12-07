@@ -31,14 +31,14 @@ test('code pré-rempli depuis la caisse et code déjà utilisé', async () => {
   expect(screen.getByText('Code 111 déjà utilisé par Coca-Cola 33 cl')).toBeInTheDocument();
 });
 
-test('modifier un produit existant', async () => {
+test('modifier un produit existant (les prix ne changent que par « Ajuster »)', async () => {
   const { user, store } = await renderApp({ as: 'manager', path: '/produits/coca' });
-  const price = screen.getByRole('textbox', { name: 'Prix de vente' });
-  await user.clear(price);
-  await user.type(price, '450');
+  const name = screen.getByRole('textbox', { name: 'Nom' });
+  await user.clear(name);
+  await user.type(name, 'Coca-Cola canette 33 cl');
   await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
   await screen.findByRole('heading', { name: 'Produits' });
-  expect(store.get().products.find((p) => p.id === 'coca')?.salePrice).toBe(450);
+  expect(store.get().products.find((p) => p.id === 'coca')).toMatchObject({ name: 'Coca-Cola canette 33 cl', salePrice: 400 });
 });
 
 test('le caissier n’a pas accès aux produits', async () => {
@@ -111,4 +111,41 @@ test('liste : produit au poids avec stock en kg et prix au kg', async () => {
   const row = screen.getByRole('link', { name: /Oignons/ });
   expect(row).toHaveTextContent('Stock 23,5 kg');
   expect(row).toHaveTextContent('600 F/kg');
+});
+
+test('fiche existante : ajuster le prix d’achat avec motif, historique affiché', async () => {
+  const { user, store } = await renderApp({ as: 'manager', path: '/produits/coca' });
+  expect(screen.queryByRole('textbox', { name: 'Prix d’achat' })).toBeNull();
+  const cost = screen.getByRole('group', { name: 'Prix d’achat' });
+  expect(cost).toHaveTextContent('300 F');
+  await user.click(within(cost).getByRole('button', { name: 'Ajuster' }));
+  const dialog = screen.getByRole('dialog', { name: 'Ajuster le prix d’achat' });
+  await user.click(within(dialog).getByRole('button', { name: 'Effacer' }));
+  await user.click(within(dialog).getByRole('button', { name: 'Effacer' }));
+  await user.click(within(dialog).getByRole('button', { name: 'Effacer' }));
+  for (const k of ['3', '5', '0']) await user.click(within(dialog).getByRole('button', { name: k }));
+  expect(dialog).toHaveTextContent('300 F → 350 F (+50 F)');
+  await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Motif' }), 'Hausse fournisseur');
+  await user.click(within(dialog).getByRole('button', { name: 'Valider' }));
+  expect(store.get().products.find((p) => p.id === 'coca')!.costPrice).toBe(350);
+  expect(within(screen.getByRole('group', { name: 'Prix d’achat' })).getByText('350 F')).toBeInTheDocument();
+  const history = screen.getByRole('region', { name: 'Historique des prix' });
+  expect(history).toHaveTextContent('Prix d’achat');
+  expect(history).toHaveTextContent('300 F → 350 F');
+  expect(history).toHaveTextContent('Hausse fournisseur');
+  expect(history).toHaveTextContent('Aïcha');
+});
+
+test('fiche existante : ajuster le prix de vente, même prix refusé', async () => {
+  const { user, store } = await renderApp({ as: 'manager', path: '/produits/coca' });
+  await user.click(within(screen.getByRole('group', { name: 'Prix de vente' })).getByRole('button', { name: 'Ajuster' }));
+  const dialog = screen.getByRole('dialog', { name: 'Ajuster le prix de vente' });
+  expect(within(dialog).getByRole('button', { name: 'Valider' })).toBeDisabled();
+  await user.click(within(dialog).getByRole('button', { name: 'Effacer' }));
+  await user.click(within(dialog).getByRole('button', { name: 'Effacer' }));
+  for (const k of ['5', '0']) await user.click(within(dialog).getByRole('button', { name: k }));
+  expect(within(dialog).getByRole('button', { name: 'Valider' })).toBeDisabled(); // motif obligatoire
+  await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Motif' }), 'Promotion');
+  await user.click(within(dialog).getByRole('button', { name: 'Valider' }));
+  expect(store.get().products.find((p) => p.id === 'coca')!.salePrice).toBe(450);
 });

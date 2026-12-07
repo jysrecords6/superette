@@ -5,7 +5,7 @@ import { hashPin } from '../domain/pin';
 import { needsRestock, stockLevels, stockOf } from '../domain/stock';
 import type { Db } from '../domain/types';
 import {
-  adjustStock, applyInventory, closeCashSession, holdCart, openCashSession, recordPurchase,
+  adjustPrice, adjustStock, applyInventory, closeCashSession, holdCart, openCashSession, recordPurchase,
   recordSale, resumeHeldCart, saveEmployee, saveInventoryDraft, saveProduct, voidSale,
 } from './actions';
 import { createStore, type Store } from './store';
@@ -187,4 +187,52 @@ test('achat au poids : stock en grammes, total au kg', () => {
   const r = recordPurchase(store, { supplierId: 'sup-1', date: '2026-12-05', lines: [{ productId: oig.id, qty: 25_000, unitCost: 450 }], employeeId: 'emp-gerante' });
   expect(r.purchase.total).toBe(11_250);
   expect(stockOf(stockLevels(store.get().movements), oig.id)).toBe(25_000);
+});
+
+test('ajustement du prix de vente : prix mis à jour et historique', () => {
+  adjustPrice(store, { productId: 'coca', field: 'sale', newPrice: 450, reason: 'Hausse fournisseur', employeeId: 'emp-gerante', now: '2026-12-07T10:00:00.000Z' });
+  expect(product(store, 'coca').salePrice).toBe(450);
+  expect(store.get().priceChanges).toEqual([
+    expect.objectContaining({ productId: 'coca', field: 'sale', oldPrice: 400, newPrice: 450, reason: 'Hausse fournisseur', refId: null, employeeId: 'emp-gerante' }),
+  ]);
+});
+
+test('ajustement du prix : erreur si invalide, rien n’est enregistré', () => {
+  expect(() => adjustPrice(store, { productId: 'coca', field: 'sale', newPrice: 400, reason: 'Correction', employeeId: 'emp-gerante' })).toThrow('Le prix n’a pas changé');
+  expect(store.get().priceChanges ?? []).toHaveLength(0);
+});
+
+test('une vente passée garde son coût et son prix après un ajustement', () => {
+  openCashSession(store, { employeeId: 'emp-caissier', openingFloat: 0 });
+  const r = sell(store, 'coca');
+  adjustPrice(store, { productId: 'coca', field: 'cost', newPrice: 350, reason: 'Hausse fournisseur', employeeId: 'emp-gerante' });
+  adjustPrice(store, { productId: 'coca', field: 'sale', newPrice: 450, reason: 'Hausse fournisseur', employeeId: 'emp-gerante' });
+  const line = store.get().saleLines.find((l) => l.saleId === r.sale.id)!;
+  expect([line.unitPrice, line.unitCost]).toEqual([400, 300]);
+});
+
+test('livraison à un nouveau prix : coût moyen pondéré, dernier prix fournisseur et historique', () => {
+  const before = level(store.get(), 'coca');
+  expect(before).toBeGreaterThan(0);
+  recordPurchase(store, { supplierId: 'sup-1', date: '2026-12-07', lines: [{ productId: 'coca', qty: 24, unitCost: 350 }], employeeId: 'emp-gerante' });
+  const expected = Math.round((before * 300 + 24 * 350) / (before + 24));
+  expect(product(store, 'coca').costPrice).toBe(expected);
+  expect(product(store, 'coca').lastSupplierCost).toBe(350);
+  expect(store.get().priceChanges).toEqual([
+    expect.objectContaining({ productId: 'coca', field: 'cost', oldPrice: 300, newPrice: expected, reason: 'Livraison — Grossiste Central', refId: store.get().purchases[0].id }),
+  ]);
+});
+
+test('livraison au même coût : pas de ligne d’historique', () => {
+  recordPurchase(store, { supplierId: 'sup-1', date: '2026-12-07', lines: [{ productId: 'coca', qty: 24, unitCost: 300 }], employeeId: 'emp-gerante' });
+  expect(product(store, 'coca').costPrice).toBe(300);
+  expect(store.get().priceChanges ?? []).toHaveLength(0);
+});
+
+test('enregistrer la fiche ne remplace pas des prix ajustés entre-temps', () => {
+  const draft = draftFromProduct(product(store, 'coca'));
+  adjustPrice(store, { productId: 'coca', field: 'sale', newPrice: 450, reason: 'Promotion', employeeId: 'emp-gerante' });
+  saveProduct(store, { ...draft, name: 'Coca-Cola 33 cl canette' }, 'coca');
+  expect(product(store, 'coca').salePrice).toBe(450);
+  expect(product(store, 'coca').name).toBe('Coca-Cola 33 cl canette');
 });
